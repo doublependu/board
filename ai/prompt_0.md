@@ -1,7 +1,27 @@
 
 
-[Describe the game you want to make here]
+Make the following board games
+1. backgammon
+2. checkers
+3. go
+4. chinese chess
 
+Each game should have its own folder and its own cloudflare deployment, i.e., worker name. 
+Have the ability to deploy each board game on its own ("npm run deploy" in the game's folder) and all board games together
+
+Use this as a reference: https://github.com/doublependu/chess
+- ~/Repos/mine/public/chess
+- sky island
+    - perhaps make better trees on the sky island using: github.com/casmo/tree.js
+- pieces
+- destruction animation when it applies
+- reverse time
+- etc
+
+Each game should have a few tutorial modes
+- basic moves
+- intermediate stratgies
+- advanced strategies
 
 
 
