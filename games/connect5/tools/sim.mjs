@@ -6,6 +6,10 @@
 //   - every level beats the one below: at least 55% of the points (a draw is half). Where both levels play at full strength (elo
 //     ≥ STRONG_ELO: the engine's best move, only the search budget differs), freestyle's first-move advantage decides most games
 //     whoever plays, and sides alternate, so there the upper level must not lose more than it wins (≥ 50%).
+// The levels play without their seat edge (src/skill.js seatEdge: weaker in the seat that has the edge, stronger in the other): the
+// sim measures the levels themselves. A person meets a level in one seat, where each level is stronger than the one below as long as
+// the elo plus or minus the edge rises with the elo (it does: the edge grows slower than the levels). With the edges on, the upper
+// level in the favoured seat met the lower one in the other seat, closer than any two levels a person can choose between.
 // --swap plays the Swap opening (each bot's book places the three stones and decides), --size 19 another board, --exact exactly five.
 // Each pairing runs in its own worker thread. Prints a PASS/FAIL table; exit code 1 on a failure.
 //   npm run sim                       12 games a pairing, levels 1–10
@@ -31,7 +35,7 @@ function playGame({ upper, lower, upperSide, seed, options }) {
   while (!match.over) {
     if (match.ply >= MAX_PLIES) return { stuck: `no result after ${MAX_PLIES} plies`, plies: match.ply, moves: match.ids };
     const side = match.turn;
-    const r = brains[side].choose({ options: match.options, seed: (seed + match.ply * 7919) >>> 0, moves: match.ids.slice(), elo: levelElo(level[side]) });
+    const r = brains[side].choose({ options: match.options, seed: (seed + match.ply * 7919) >>> 0, moves: match.ids.slice(), elo: levelElo(level[side]), edge: false });
     if (!r.id) return { stuck: `level ${level[side]} returned no move with ${match.legal().length} legal`, plies: match.ply, moves: match.ids };
     if (!match.find(r.id)) return { stuck: `level ${level[side]} played an illegal move ${r.id}`, plies: match.ply, moves: match.ids };
     match.play(r.id);

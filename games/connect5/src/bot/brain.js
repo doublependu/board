@@ -98,9 +98,10 @@ export function createBrain({ ttBits = 18 } = {}) {
     search,
     choose(req) {
       const state = stateOf(req);
-      // the bot gives the weaker seat the edge the other one has (skill.js seatEdge): White's in freestyle, Black's in the Swap opening
+      // the bot gives the weaker seat the edge the other one has (skill.js seatEdge): White's in freestyle, Black's in the Swap
+      // opening. `edge: false` (tools/sim.mjs) plays the level itself
       const asked = req.elo ?? 1200;
-      const p = connect5Params(asked + (state.turn === 0 ? -1 : 1) * seatEdge(asked, state.swap));
+      const p = connect5Params(req.edge === false ? asked : asked + (state.turn === 0 ? -1 : 1) * seatEdge(asked, state.swap));
       const rng = mulberry32(((req.seed ?? 1) ^ Math.imul(state.ply + 1, 2654435761)) >>> 0);
       if (state.win || state.stones >= state.n * state.n) return result(null, { elo: p.elo });
       const book = opening(state, rng, p.elo >= 1400);

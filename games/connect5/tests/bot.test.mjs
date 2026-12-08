@@ -137,3 +137,18 @@ test('analyze, hint and grade agree on a won position', () => {
   const def = brain.grade(setup(['G8', 'H8', 'J8', 'A1'], ['G9', 'A3', 'A5'], 1));
   assert.ok(def.best - (def.scores.M13 ?? def.scores.H12 ?? -3000) >= 600 || def.best - Math.min(...Object.values(def.scores)) >= 600);
 });
+
+test('the seat edge: each level stays stronger than the one below in either seat, freestyle and Swap', async () => {
+  const { seatEdge } = await import('../src/skill.js');
+  for (const swap of [false, true]) {
+    for (const sign of [-1, 1]) {
+      let prev = -Infinity;
+      for (let e = 300; e <= 2400; e += 5) {
+        const v = e + sign * seatEdge(e, swap);
+        assert.ok(v >= prev, `swap ${swap}, sign ${sign}, elo ${e}`);
+        prev = v;
+      }
+    }
+  }
+  assert.ok(seatEdge(1200) > 0 && seatEdge(1800, true) < 0); // freestyle: Black's edge; the Swap opening: the chooser's
+});

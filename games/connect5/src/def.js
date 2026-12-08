@@ -29,7 +29,7 @@ export const def = {
   title: 'Connect 5',
   sideNames: SIDE_NAMES,
   sideColors: ['#2b2b33', '#f2ede2'],
-  sideIcons: ['●', '○'],
+  sideIcons: ['⚫', '⚪'], // the emoji keep their colours: on the dark panels the text glyph ● reads as a white stone
   menuLead: 'Five in a row on a goban, on a floating island. The bot reads threats deep, and adapts to how you play.',
   rulesHtml: RULES_HTML,
   rules,
