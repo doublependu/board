@@ -6,7 +6,7 @@ import { Match } from '@board/shared/game/match.js';
 import { mulberry32 } from '@board/shared/bots/strength.js';
 import rules from '../src/rules.js';
 import { parsePoint, nameOf } from '../src/board.js';
-import { fromState, play as engPlay, legalAt, isEye, fixAtari, policyMove, libs } from '../src/engine.js';
+import { fromState, play as engPlay, legalAt, isEye, fixAtari, policyMove, libs, prior } from '../src/engine.js';
 import { createBrain, endgame, searchOf, markMove } from '../src/bot/brain.js';
 import { goParams } from '../src/skill.js';
 
@@ -150,6 +150,28 @@ test('the marking: the bot agrees with a right marking, and toggles a chain it s
   assert.equal(markMove(m, 2000, 1), 'resume');
 });
 
+test('the marking: after two Play ons the bot accepts the other side\'s marking, so a disputed count always ends', () => {
+  const black = ['C1', 'C2', 'C3', 'C4', 'C5'], white = ['D1', 'D2', 'D3', 'D4', 'D5', 'A4'];
+  const m = setup({ size: 5, mode: 'go', komi: 0.5, black, white, turn: 0 });
+  // the count, with White saying its dead A4 lives: Black (the bot) to answer
+  const dispute = () => {
+    m.play('pass'); m.play('pass');
+    assert.equal(m.state.phase, 'mark');
+    m.play('done'); m.play('mark:A4'); m.play('done');
+    assert.equal(m.turn, 0);
+  };
+  dispute();
+  assert.equal(markMove(m, 2000, 1), 'mark:A4', 'no Play on yet: the bot marks A4 dead again');
+  m.play('resume');
+  dispute();
+  assert.equal(markMove(m, 2000, 1), 'mark:A4', 'one Play on: still');
+  m.play('resume');
+  dispute();
+  assert.equal(markMove(m, 2000, 1), 'done', 'two Play ons: the bot accepts');
+  m.play('done');
+  assert.ok(m.over, 'the count ends');
+});
+
 test('the grade: every legal move is scored, the best is the highest, and a pass early is the worst', () => {
   const m = new Match(rules, { options: { size: 9 }, seed: 4 });
   m.play('E5'); m.play('C3');
@@ -158,6 +180,17 @@ test('the grade: every legal move is scored, the best is the highest, and a pass
   for (const x of m.legal()) assert.ok(typeof g.scores[x.id] === 'number', `${x.id} scored`);
   assert.equal(Math.max(...Object.values(g.scores)), g.best);
   assert.equal(g.scores.pass, Math.min(...Object.values(g.scores)));
+});
+
+test('a small search (fewer playouts than moves) plays a move it tried, not the prior\'s favourite', () => {
+  const m = new Match(rules, { options: { size: 9 }, seed: 3 });
+  for (const id of ['E5', 'C4', 'D3', 'F4', 'D4', 'C5', 'E3', 'E4']) m.play(id);
+  for (const playouts of [8, 20, 60]) {
+    const s = searchOf(m, playouts, 12345);
+    const best = s.children[0];
+    assert.ok(best.visits > prior(s.pos, best.move)[0], `${playouts} playouts: the best was searched`);
+    for (const c of s.children.slice(1)) assert.ok(c.visits <= best.visits);
+  }
 });
 
 test('endgame: nothing to say early in the game', () => {

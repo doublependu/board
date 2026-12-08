@@ -1,5 +1,6 @@
 // node tools/tune.mjs '<json: [[A, B], ...]>' [games] [size]: A's score against B, for each pair, sides alternating, in worker threads
-// (4 a pair). A and B are an elo (goParams) or the brain's own params: { playouts, temperature, oversight }. For shaping
+// (4 a pair). A and B are an elo (goParams) or the brain's own params: { playouts, temperature, oversight, c?, rave? } (c and rave:
+// the search's exploration constant and RAVE weight, src/bot/brain.js's C and RAVE by default). For shaping
 // src/skill.js's goParams before a sim: e.g. '[[{"playouts":80,"temperature":0.15,"oversight":0.03},{"playouts":40,"temperature":0.3,"oversight":0.1}]]'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';

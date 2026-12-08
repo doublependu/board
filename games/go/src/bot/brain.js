@@ -16,11 +16,14 @@ import { MCTS, pickByVisits } from '@board/shared/bots/mcts.js';
 import { mulberry32 } from '@board/shared/bots/strength.js';
 import rules, { scoreOf } from '../rules.js';
 import { estimateDead, areaMap, chains, colorOf, nameOf } from '../board.js';
-import { fromState, game, isEye, legalAt, selfAtari, tacticsOf } from '../engine.js';
+import { fromState, game, isEye, legalAt, prior, selfAtari, tacticsOf } from '../engine.js';
 import { goParams, hintPlayouts, gradePlayouts } from '../skill.js';
 
 const SAFETY = typeof process === 'undefined' ? 1 : 0; // a time limit only in the browser, as a safety net
 const RAVE = 500;
+// UCT's exploration constant (the shared default is 0.45): with RAVE and the priors steering the search, a small one reads the main
+// lines deeper. Measured on 9×9 at 1500 playouts against 0.45: 0.1 wins 88%, 0.2 78%, 0.02 72%.
+const C = 0.1;
 
 export const toScore = (winrate) => Math.round((winrate - 0.5) * 2000);
 
@@ -37,9 +40,10 @@ function lastPoints(m) {
 /**
  * One search from the match's position (the play phase): the root's moves are the rules' legal stones (superko is checked there)
  * that don't fill an eye of our own. Returns the search's result, the engine position, the root's children (each with its value:
- * the visits blended with RAVE, as the selection sees it) and the ownership map.
+ * the visits blended with RAVE, as the selection sees it) and the ownership map. `c` and `rave` override the search's constants (a
+ * tuning tool's params: tools/tune.mjs).
  */
-export function searchOf(m, playouts, seed, { timeMs = Infinity, state = m.state } = {}) {
+export function searchOf(m, playouts, seed, { timeMs = Infinity, state = m.state, c, rave = RAVE } = {}) {
   const st = state;
   const n = st.n;
   const [l1, l2] = state === m.state ? lastPoints(m) : [-1, -1];
@@ -50,14 +54,19 @@ export function searchOf(m, playouts, seed, { timeMs = Infinity, state = m.state
   if (!root.length) return { pos, children: [], ownership: null, playouts: 0, winrate: 0.5 };
   const g = game({ rootMoves: root, rootKey: pos });
   g.maxPlayout = n * n * 3;
-  const mcts = new MCTS(g, { seed: seed >>> 0 || 1, rave: RAVE });
+  const mcts = new MCTS(g, { seed: seed >>> 0 || 1, rave, c: c ?? C });
   const r = mcts.search(pos, { playouts: Math.max(1, playouts), points: n * n, timeMs });
+  // a child's visits count the prior's virtual playouts, but only once the search has tried it: counted for every child, a small
+  // search (fewer playouts than moves) picks whichever move the prior seeded most, self-ataris (seeded with losses) included, ties
+  // by move order. Measured on 9×9 against counting them for every child: 91% at 60 playouts, 66% at 400; against the search's own
+  // visits alone: 72% at 60, 56% at 400.
   const children = (mcts.root.children ?? []).map((ch) => {
     const q = ch.N ? ch.W / ch.N : 0.5;
     const aq = ch.aN ? ch.aW / ch.aN : q;
-    const beta = ch.aN / (ch.aN + ch.N + (ch.aN * ch.N) / RAVE + 1e-9);
-    return { move: ch.move, point: pos.point(ch.move), visits: ch.N, winrate: q, value: (1 - beta) * q + beta * aq };
-  }).sort((a, b) => b.visits - a.visits);
+    const beta = ch.aN / (ch.aN + ch.N + (ch.aN * ch.N) / rave + 1e-9);
+    const tried = ch.N > prior(pos, ch.move)[0];
+    return { move: ch.move, point: pos.point(ch.move), visits: tried ? ch.N : 0, winrate: q, value: (1 - beta) * q + beta * aq };
+  }).sort((a, b) => b.visits - a.visits || b.value - a.value);
   return { pos, children, ownership: r.ownership, playouts: r.playouts, winrate: r.winrate, mcts };
 }
 
@@ -194,7 +203,7 @@ export function createBrain() {
         const id = slip(m, rng);
         if (id) return { id, score: 0, elo: p.elo, oversight: true, playouts: 0 };
       }
-      const s = searchOf(m, p.playouts, seed, { timeMs: SAFETY ? p.timeMs : Infinity });
+      const s = searchOf(m, p.playouts, seed, { timeMs: SAFETY ? p.timeMs : Infinity, c: p.c, rave: p.rave });
       if (!s.children.length) return { id: prove(m, s) ?? 'pass', score: 0, elo: p.elo, playouts: 0 };
       const best = s.children[0];
       let end = endgame(m, s);
