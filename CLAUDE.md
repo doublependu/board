@@ -1,6 +1,6 @@
 # Instruction
 
-1. Do not commit or push. Let me do those.
+1. Do not commit or push. Let me do those. Unless instructed differently in prompt. 
 2. If there's only one agent working on the repo then use this checkout to make changes instead of a separate worktree
 3. I'll keep some of our chat history in folder "ai" that you can reference back to.
 

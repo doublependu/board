@@ -4,7 +4,10 @@ Make the following board games
 1. backgammon
 2. checkers
 3. go
-4. chinese chess
+    - this should have a few small / mini board options for fast games
+4. connect 5
+    - use the same board as go
+5. chinese chess
 
 Each game should have its own folder and its own cloudflare deployment, i.e., worker name. 
 Have the ability to deploy each board game on its own ("npm run deploy" in the game's folder) and all board games together
@@ -18,9 +21,16 @@ Use this as a reference: https://github.com/doublependu/chess
 - reverse time
 - etc
 
+Each game should also have the following play modes
+1. against a bot
+2. against a local friend
+    - for example, take turns in playing the game by passing an ipad around
+3. against online friends through p3p2
+
 Each game should have a few tutorial modes
 - basic moves
-- intermediate stratgies
+- beginner strategies
+- intermediate strategies
 - advanced strategies
 
 
