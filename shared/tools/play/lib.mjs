@@ -334,7 +334,8 @@ export async function playMove(game, id, { human = humanOf(game), drag = false, 
   const legal = await game.page.evaluate(() => window.__game.legal());
   const move = legal.find((m) => m.id === id);
   if (!move) throw new Error(`${id} isn't legal now (legal: ${legal.map((m) => m.id).join(' ')})`);
-  const others = [...new Set(legal.map((m) => m.path?.[0] ?? m.at))];
+  // the start points of the other moves, for the human driver's look (a move with no point, a pass or a swap, has none)
+  const others = [...new Set(legal.map((m) => m.path?.[0] ?? m.at))].filter((p) => p !== undefined && p !== null);
   const pointless = !move.path?.length && move.at === undefined;
   // a move with no point (a pass, a swap) is the game's button for it (def.actions: data-action = the move's id)
   const button = () => press(game, game.page.locator(`#game-actions [data-action="${id}"]`).first(), human).then(() => 'button');
