@@ -100,7 +100,8 @@ Nothing is implemented yet. This file is the only change to the repo.
 
 ## Decisions
 
-Tell me if you want any of these changed. **Decisions 2, 4, 6 and 13 are the ones I most want you to confirm.**
+Tell me if you want any of these changed. **Decisions 2, 4 and 13 are the ones I most want you to confirm.** Decision 6 is as you
+set it.
 
 1. **All three play modes in plan 0, in every game.** Card left p3p2 out of its plan 0, but this prompt asks for it. Chess already
    has the hard parts: the table, rooms, taking turns, resends and the room test. The port makes them work with any game's rules.
@@ -145,12 +146,18 @@ Tell me if you want any of these changed. **Decisions 2, 4, 6 and 13 are the one
        line grid (Go, Connect 5 and Xiangqi all play on intersections). It also builds the stones and the AI kit. After that, the
        four games share little new: MCTS is Go's alone, threat search Connect 5's, and dice and the cube Backgammon's.
    - **A final merge** (Part 8) applies the shared requests and runs every check.
-   - **One session at a time also works**, in the same order, if you'd rather not run sessions side by side.
-6. **The parallel sessions work as they did in card: one checkout, no worktrees, no commits by sessions.**
-   - `CLAUDE.md` now lets a prompt allow commits. The plan doesn't need it: card's sessions each worked in their own `games/<id>/`
-     folder, and you committed after each merge.
-   - **If you'd rather have a branch per game**, say so in the session prompts. Each session then works in its own worktree
-     (`../board-<id>` on `game/<id>`) and commits there, and the merge session merges. Each worktree needs its own `node_modules`.
+   - **One session at a time also works**, in the same order, in this checkout on `main`, committing as it goes, if you'd rather
+     not run sessions side by side.
+6. **Each parallel session gets its own worktree and branch. Sessions commit and merge locally; nothing is pushed.**
+   - **Your instruction for this plan**: sessions may commit, and the merge session may merge, but no session pushes. Pushing is
+     yours. `CLAUDE.md` forbids commits unless the prompt says otherwise, so each session's prompt says so (see "Starting a game
+     session").
+   - **The base session** commits to `main` in this checkout, then creates the four worktrees.
+   - **Each game session** works in `../board-<id>` on branch `game/<id>`, and commits only there.
+   - **The merge session**, back in this checkout, merges the four branches into `main` with `--no-ff`.
+   - **Unlike card**, where the sessions shared one checkout and couldn't commit, a session that stops midway leaves its work
+     committed on its branch. Each branch's `shared/` additions are also visible as a diff before they're merged.
+   - **The cost**: each worktree needs its own `node_modules`, a few hundred MB each.
 7. **Local play is pass-and-play, with two views.**
    - **Facing** (the default on phones and PCs). After each move the camera swings round to the side to move, over about 0.6 s. In
      Go and Connect 5 the camera stays put, since the board looks the same from both sides.
@@ -209,7 +216,7 @@ Tell me if you want any of these changed. **Decisions 2, 4, 6 and 13 are the one
 15. **Tests use `node --test`**, as card does; chess's Vitest tests are ported to it. The browser checks use `playwright-core` with
     the installed Chrome, as card's do.
 16. **Running deploys is yours.** I stop at `npm run deploy -- --dry-run`, which validates each Worker's config and assets without
-    publishing. The real `npm run deploy` (one game or all) is left to you, like commits and pushes.
+    publishing. The real `npm run deploy` (one game or all) is left to you, like pushes.
 
 ## Design: what every game shares
 
@@ -256,7 +263,8 @@ Tell me if you want any of these changed. **Decisions 2, 4, 6 and 13 are the one
      code is 1, and `npm run deploy` in that folder retries just that one.
   - It skips folders without a `wrangler.jsonc`, so a stub isn't deployed.
 - **`.gitignore`** adds `recordings/`, `.wrangler/`, `test-results/` and `dist-single/`.
-- **Recordings always go to this checkout's `recordings/<id>/`.**
+- **Recordings always go to this checkout's `recordings/<id>/`**, even from a worktree. The harness finds this checkout with
+  `git rev-parse --git-common-dir`, so the recordings survive `git worktree remove`.
 
 ### The shell (Part 1, from chess and card)
 
@@ -618,21 +626,44 @@ These are shared scripts, run from a game's folder. Recordings go to `recordings
 
 ## Working in parallel
 
-After the base, each game lives in its own folder, so the four games can be built side by side, one Claude session each, in this
-checkout (Decision 6). Sessions don't commit; you commit after the merge.
+After the base, each game lives in its own folder, so the four games can be built side by side. Each game gets one Claude session in
+its own git worktree and branch (Decision 6). Sessions commit locally, and the merge session merges. Nobody pushes: that's yours.
 
 ### Who does what
 
-| Session | Builds | Writes |
-|---|---|---|
-| The base | Parts 1–3 | Everything in `shared/`, Checkers, and the four stub folders |
-| A game | Its part, in `games/<id>/` | Its folder, new files in `shared/`, `ai/next_0/<id>.md` |
-| The merge | Part 8 | The shared requests, fixes, the READMEs, `ai/next_0.md` |
+| Session | Where | Builds | Commits | Merges |
+|---|---|---|---|---|
+| The base | This checkout, on `main` | Parts 1–3 | To `main` | - |
+| A game | `../board-<id>`, on branch `game/<id>` | Its part | To `game/<id>` only | Never |
+| The merge | This checkout, on `main` | Part 8 | The merges and its own fixes, to `main` | The four branches into `main` |
+
+Git won't check out `main` in two worktrees at once, so merges can only happen in this checkout.
+
+### Setting up the worktrees
+
+The base session does this as its last step, after committing the base to `main`:
+
+```bash
+for id in go connect5 xiangqi backgammon; do
+  git worktree add ../board-$id -b game/$id
+  (cd ../board-$id && npm install)
+done
+```
+
+Every branch then starts from the same base commit, with the same `package-lock.json`. Each worktree's `node_modules` takes a few
+hundred MB.
 
 ### Starting a game session
 
-Open a new Claude session in this checkout and say: "Implement Part 5 (Connect 5) of `ai/plan_0.md`. Other sessions are working on
-the other games in this checkout at the same time."
+```bash
+cd ../board-connect5 && claude
+```
+
+Then tell the session: "Implement Part 5 (Connect 5) of `ai/plan_0.md` in this worktree. You may commit to `game/connect5`. Don't
+push or merge."
+
+**Keep the last two sentences in the prompt.** `CLAUDE.md` forbids commits unless the prompt allows them, and the session reads its
+prompt, not this conversation.
 
 ### The rules for a game session
 
@@ -641,21 +672,42 @@ the other games in this checkout at the same time."
    existing shared code does. If the game needs that, work around it inside the game's folder and write it down as a shared request.
 3. **Leave alone**: every dependency (so `package-lock.json` never changes), the root `README.md`, `THIRD_PARTY_NOTICES.md` and
    `ai/plan_0.md`.
-4. **Write the summary to `ai/next_0/<id>.md`**: what's in, what was measured, what's left, and a "Shared requests" list.
-   Screenshots go in `ai/next_0/<id>/`.
-5. **Run every check except `perf` and `loadtime`.** The merge runs those one game at a time, because several slowed-CPU Chromes on
+4. **Commit to `game/<id>` only, as each piece works**: the rules, the bot, the board, each lesson track, the checks. The history
+   then reads well, and a session that stops midway leaves its work committed. **Never push, never merge, and never check out
+   `main`.**
+5. **Write the summary to `ai/next_0/<id>.md`** and commit it with the branch: what's in, what was measured, what's left, and a
+   "Shared requests" list. Screenshots go in `ai/next_0/<id>/`.
+6. **Run every check except `perf` and `loadtime`.** The merge runs those one game at a time, because several slowed-CPU Chromes on
    one PC would skew every session's timings.
-6. **If the game can't be finished**, the summary says what's left, and a later session picks it up.
+7. **If the game can't be finished**, commit what's there, with the summary saying what's left. The merge doesn't merge an
+   unfinished game, and a later session picks up its branch in the same worktree.
+
+### A merge
+
+In this checkout, on `main`, when the four sessions are done:
+
+1. **Merge each branch** with `git merge --no-ff game/<id>`, in part order: Go, Connect 5, Xiangqi, Backgammon.
+   - With the add-only rule, conflicts should be rare. In `shared/` they're resolved by keeping both additions; `API.md` and the
+     index files are the likely places.
+   - **Before each merge**, read the branch's `shared/` diff and its shared requests, to catch a second copy of a shared piece.
+2. **Run `npm test` and `npm run build` after each merge**, so a branch that breaks another game is caught at its own merge, not
+   at the end.
+3. **Apply the shared requests** from each `ai/next_0/<id>.md`, and remove the workarounds they replace, as separate commits.
+4. **Run the rest of Part 8's checks**, then commit.
+5. **Remove the merged worktrees** (`git worktree remove ../board-<id>`). The branches stay, for you to push or delete. Nothing is
+   pushed.
 
 ### What the base sets up for this
 
 - **All five game folders** (Part 1). The four not yet built are stubs with `package.json`, `vite.config.js` and an `index.html`
-  showing the island. So the workspace list and `package-lock.json` are final before any game session starts. A stub has no
+  showing the island. So the workspace list and `package-lock.json` are final before any branch starts. A stub has no
   `wrangler.jsonc`, so deploys skip it.
 - **Every dependency any game needs** (Part 2).
-- **A dev port per game** (Part 1).
+- **A dev port per game** (Part 1), so dev servers in the four worktrees don't collide.
+- **Recordings in this checkout's `recordings/`**, from any worktree (Part 1).
 - **`shared/API.md`** (Part 2): the interfaces every game session reads first.
 - **A sandbox** (`?sandbox`): any board kind and size, any pieces, captures and rewinds on demand.
+- **The four worktrees**, each with its `npm install` done (above).
 
 ## Parts
 
@@ -715,9 +767,10 @@ The rules, bot, lessons (all four tracks), Why?, the strategies, balance, all th
 - balance is inside its targets;
 - `viewports`, `room`, `perf` and `loadtime` pass.
 
-The base is then committed (by you), and the wave starts from it.
+The base session then commits the base to `main` and sets up the four worktrees ("Setting up the worktrees" above). The wave
+branches from that commit.
 
-### The wave: four sessions, side by side
+### The wave: four sessions, one worktree each
 
 The same "done when" as Part 3, except that `perf` and `loadtime` move to Part 8.
 
@@ -742,6 +795,7 @@ neural evaluation, and 20 lessons.
 
 ### Part 8: The merge, in this checkout
 
+- Merge the four branches into `main`, one at a time with the root tests and build after each, as in "A merge" above.
 - Apply the shared requests from the four `ai/next_0/<id>.md` files, and remove the workarounds they replace.
 - `npm run build`, `npm test` and `npm run deploy -- --dry-run` for all five.
 - `perf` and `loadtime` in each game, one at a time, and `room` with `--lag` in each.
@@ -751,6 +805,8 @@ neural evaluation, and 20 lessons.
   - Rapier: Apache-2.0;
   - the glyph font: OFL-1.1.
 - Then `ai/next_0.md`, drawn from the summaries in `ai/next_0/`.
+- Commit to `main`, and remove the four worktrees. The branches stay. Nothing is pushed: `main`, and the branches if you want them,
+  are yours to push.
 
 ## Not verified
 
@@ -790,9 +846,14 @@ neural evaluation, and 20 lessons.
    - The full Asian or WXF chase rules are out of scope for plan 0.
 7. **A change in `shared/` reaches every game.** The root `npm test` and `npm run build` run every game's tests and budget, so a change
    that breaks one game fails at once. In the wave, sessions only add to `shared/`.
-8. **Lesson quality.** About 100 lessons is a lot of text and set-up positions. The scripts prove they finish, not that they teach
+8. **Merges in `shared/`.** Four branches that keep to the add-only rule rarely conflict, but a session might not, or a workaround
+   might grow into a second copy of a shared piece.
+   - The merge reads each branch's `shared/` diff and its shared requests before merging it.
+   - It runs the root tests and build after each merge, so a bad branch shows up at its own merge.
+   - A branch that can't be merged cleanly stays unmerged, with the reason in `ai/next_0.md`, rather than being forced in.
+9. **Lesson quality.** About 100 lessons is a lot of text and set-up positions. The scripts prove they finish, not that they teach
    well, so they'll want a round of your feedback.
-9. **Taste.** The look of the discs and stones, each game's dressing of the island, and the pace of the animations will also want a
+10. **Taste.** The look of the discs and stones, each game's dressing of the island, and the pace of the animations will also want a
    round of your feedback, as chess's look did.
 
 ## Files
