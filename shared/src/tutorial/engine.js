@@ -113,6 +113,7 @@ export class Lesson {
       ctrl.nextTurn();
     });
     ctrl.seats[turn] = 'script';
+    ctrl.refreshActions?.();
     this.waiting = null;
     this.allowed = null;
     await this.settle();

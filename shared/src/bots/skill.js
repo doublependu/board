@@ -56,6 +56,13 @@ export function normalizeModel(m, start = 850) {
   };
 }
 
+/** The graded moves of the last `games` games ({ sum, n }: their total loss and count), for an estimate steadier than one game's */
+export function pastLoss(history = [], games = 5) {
+  let sum = 0, n = 0;
+  for (const h of history.slice(-games)) if (typeof h.acpl === 'number' && h.n > 0) { sum += h.acpl * h.n; n += h.n; }
+  return { sum, n };
+}
+
 /**
  * Updates the model after a game.
  * @param score 1 = human won, 0.5 draw, 0 lost
@@ -67,13 +74,6 @@ export function normalizeModel(m, start = 850) {
  *   and a one-ply one lose about as much a move by a shallow grader) climbs on results alone, and needs a higher cap to reach a
  *   strong player's level within a few games: def.skill.streakCap.
  */
-/** The graded moves of the last `games` games ({ sum, n }: their total loss and count), for an estimate steadier than one game's */
-export function pastLoss(history = [], games = 5) {
-  let sum = 0, n = 0;
-  for (const h of history.slice(-games)) if (typeof h.acpl === 'number' && h.n > 0) { sum += h.acpl * h.n; n += h.n; }
-  return { sum, n };
-}
-
 export function updateAfterGame(model, { aiElo, score, acpl = null, samples = 0, accuracy = null, table = null, streakCap = 2.5 }) {
   const m = normalizeModel(model);
   // Streaks of the same result mean the estimate is off: move faster.

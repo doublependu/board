@@ -44,11 +44,13 @@ async function check(game, label, { board = true } = {}) {
   }
   if (board) {
     const px = await game.page.evaluate(() => window.__game.pxPerUnit());
-    const cell = px * CELL;
+    // this board's cell and corners, from the page (a lesson may show another size than the strategies' board)
+    const shown = await game.page.evaluate(() => window.__game.board?.() ?? null);
+    const cell = px * (shown?.cell ?? CELL);
     row.cellPx = +cell.toFixed(1);
     const min = game.touch ? 28 : 18;
     if (cell < min && !LOUPE) bad(`board cells ${cell.toFixed(1)} CSS px (< ${min}${game.touch ? ' on touch' : ''})`);
-    for (const p of CORNERS) {
+    for (const p of shown?.corners ?? CORNERS) {
       const s = await lib.screenOf(game, p);
       if (!s || s.x < 0 || s.y < 0 || s.x > vp.width || s.y > vp.height) bad(`board corner ${p} off screen (${s ? `${Math.round(s.x)},${Math.round(s.y)}` : 'none'})`);
     }

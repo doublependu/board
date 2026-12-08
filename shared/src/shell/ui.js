@@ -248,8 +248,11 @@ export class UI {
     this.close('settings');
     const set = (k) => (v) => onChange(k, v);
     const row = (label, options, key, value = settings[key]) => h('div', { class: 'setting' }, h('label', { class: 'h' }, label), this.seg(options, value, set(key)));
-    const own = (this.def.settings || []).map((s) => h('div', { class: 'setting' }, h('label', { class: 'h' }, s.label),
-      this.seg(s.options, settings.rules?.[s.key] ?? s.default, (v) => onChange('rules', { ...settings.rules, [s.key]: v }))));
+    const own = (this.def.settings || []).map((s) => {
+      const options = s.options ?? s.choices ?? [];
+      return h('div', { class: 'setting' }, h('label', { class: 'h' }, s.label),
+        this.seg(options, settings.rules?.[s.key] ?? s.default ?? options[0]?.[0], (v) => onChange('rules', { ...settings.rules, [s.key]: v })));
+    });
     const panel = h('div', { class: 'panel' },
       h('h2', {}, 'Settings'),
       row(`Graphics (auto picked: ${info.autoTier}; now: ${info.tier})`, [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'graphics'),

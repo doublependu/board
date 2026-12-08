@@ -180,7 +180,13 @@ export class Controller {
     if (instant) this.stage.rig.resetView();
   }
 
+  /** The game's own buttons (def.actions), for the position and whose turn it is */
+  refreshActions() {
+    this.ui.setActions(this.def.actions?.(this.match, this) ?? []);
+  }
+
   nextTurn() {
+    this.refreshActions();
     if (this.match.over) { this.onGameOver(); return; }
     const seat = this.room ? (this.match.turn === this.mySeat ? 'you' : 'room') : this.seats[this.match.turn];
     if (this.room) {
@@ -330,7 +336,7 @@ export class Controller {
     const alert = rec && this.def.alert?.(this.match, rec);
     if (alert) setTimeout(() => { this.audio.check?.(); this.ui.banner(alert, 1100); }, 350 / this.animSpeed);
     this.updateHighlights();
-    this.ui.setActions(this.def.actions?.(this.match, this) ?? []);
+    this.refreshActions();
     if (this.room) this.roomHud();
     else if (this.match.ply > 0 && !this.lesson && this.mode !== 'lesson') this.saves.saveAutosave(this.snap('Autosave'));
   }

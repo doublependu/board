@@ -73,7 +73,8 @@ export const def = {
   rules,                                  // the rules object above
   interaction: 'path',                    // 'path' | 'place' | (ctrl) => input object (see Input)
   turnCamera: true,                       // the camera swaps sides with the player in local games
-  settings: [{ key, label, choices: [[value, label]] }],   // the game's own options, under settings.rules, shown in Settings
+  settings: [{ key, label, options: [[value, label]], default }],   // the game's own options, under settings.rules, shown in Settings
+  actions(match, ctrl) → [{ id, label, run, primary }],   // buttons above the bottom plate; a move with no point (pass, swap) has one, id = the move's id
   options: (settings) => ({}),            // the match options for a new game (board size, komi, rule variant…)
   resultText: { reason: 'text' },
   describe: (move, match) => move.id,     // a move's name in hints, Why? and the move list

@@ -176,7 +176,7 @@ export class Human {
    * the move: its path tapped point by point, or dragged (to its last point when that's unambiguous, else its first step, and the rest
    * tapped). `others`: the start points of the other movable pieces, for the look.
    */
-  async play(move, { drag = false, others = [], legal = [] } = {}) {
+  async play(move, { drag = false, others = [], legal = [], confirm = false } = {}) {
     const path = move.path ?? (move.at !== undefined ? [move.at] : null);
     if (!path?.length) throw new Error(`move ${move.id} has no path to tap`);
     const elsewhere = others.filter((p) => p !== path[0]);
@@ -194,6 +194,13 @@ export class Human {
           await this.wait(200);
         }
       }
+    }
+    if (path.length === 1 && confirm) {
+      // the ghost, a look, then the same point again to place
+      await this.tapPoint(path[0]);
+      await this.wait(250 + this.rng() * 350);
+      await this.tapPoint(path[0]);
+      return 'tap + confirm';
     }
     if (path.length === 1) { await this.tapPoint(path[0]); return 'tap'; }
     if (drag) {

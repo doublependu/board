@@ -13,6 +13,15 @@ export function installTestHooks({ stage, ctrl, ui, info, settings, lessons, def
     /** Where a board point is on screen (CSS px) */
     screenOf: (point, y) => ctrl.view.screenOf(point, y),
     pxPerUnit: () => stage.pxPerUnit(),
+    /** The board on show: its cell (world units) and its corner points (a grid's; null for other boards), for the viewport checks */
+    board: () => {
+      const b = ctrl.view.board;
+      if (!b) return null;
+      const [cols, rows] = b.cols && b.rows ? [b.cols, b.rows] : b.size ? [b.size, b.size] : [0, 0];
+      return { cell: b.cell ?? null, corners: cols ? [0, cols - 1, (rows - 1) * cols, rows * cols - 1] : null };
+    },
+    /** Whether a tap on a point only shows a ghost first (placing with confirm), for the driver */
+    confirmsPlace: (pointerType) => !!ctrl.input?.confirmMode?.(pointerType),
     canvasSize: () => ({ css: [stage.canvas.clientWidth, stage.canvas.clientHeight], px: [stage.canvas.width, stage.canvas.height], dpr: window.devicePixelRatio, pixelRatio: stage.pixelRatio }),
     checkScene: () => ctrl.checkScene(),
     events: () => ctrl.events.slice(),

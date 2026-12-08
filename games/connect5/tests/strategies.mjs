@@ -8,12 +8,12 @@
 //   clicker  UI only: random taps (on stones, off the board), pinches, zooms and orbits, then a legal move so the game goes on
 //
 // A pure strategy is (match, rng?) → move id, over shared/src/game/match.js's Match with this game's rules: balance.mjs plays them
-// headless, and the shared play runner (shared/tools/play/run.mjs) through the real interface. In the browser every strategy is
-// wrapped (UI) so that the Swap opening's swap, which has no point to tap, is made with its button.
+// headless, and the shared play runner (shared/tools/play/run.mjs) through the real interface. In the browser the Swap opening's
+// swap, which has no point to tap, is made with its button (lib.playMove presses a point-less move's def.actions button).
 //
 // The play tools read SETTINGS (seeded into the game's settings), CELL and CORNERS (the board's cell in world units and its corner
 // points, for the viewport checks) and LOUPE. SIZE=19 (or 9, 13) plays and checks that board; SWAP=1 the Swap opening; EXACT=1 exactly
-// five; PLACEMENT=confirm the two-tap placing (the default here is one tap, as the human driver taps a point once).
+// five; PLACEMENT=tap or confirm forces a placing (by default the game's own: two taps on touch, the driver taps twice then).
 import rules, { nameOf, at } from '../src/rules.js';
 import { threatAt, nearPoints } from '../src/shape.js';
 import { cellOf } from '../src/view.js';
@@ -24,7 +24,7 @@ export { rules };
 const env = typeof process !== 'undefined' ? process.env : {};
 export const SIZE = Number(env.SIZE ?? 15);
 export const SETTINGS = {
-  placement: env.PLACEMENT ?? 'tap',
+  ...(env.PLACEMENT ? { placement: env.PLACEMENT } : {}),
   rules: { size: SIZE, swap: env.SWAP === '1', exact: env.EXACT === '1' }
 };
 export const CELL = cellOf(SIZE);
@@ -142,16 +142,8 @@ export const STRATEGIES = { novice, solid, learner };
 
 // ---------------------------------------------------------------- the browser-only strategies
 
-/** A move through the interface: a point tapped, or the Swap button pressed */
-async function playThrough(game, id, lib, human, drag = false) {
-  if (id === 'swap') {
-    const before = await lib.state(game);
-    await lib.press(game, '[data-action="swap"]', human);
-    await lib.until(game, (s) => s.ply > before.ply || s.over, { timeout: 8000 });
-    return 'swap button';
-  }
-  return lib.playMove(game, id, { human, drag });
-}
+/** A move through the interface: a point tapped, or the Swap button pressed (lib.playMove does both) */
+const playThrough = (game, id, lib, human, drag = false) => lib.playMove(game, id, { human, drag });
 
 /** A pure strategy in the browser: its move made through the board (or the Swap button) */
 const throughUI = (pure) => async (game, s, rng, lib, human) => {

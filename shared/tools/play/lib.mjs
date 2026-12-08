@@ -335,7 +335,12 @@ export async function playMove(game, id, { human = humanOf(game), drag = false, 
   const move = legal.find((m) => m.id === id);
   if (!move) throw new Error(`${id} isn't legal now (legal: ${legal.map((m) => m.id).join(' ')})`);
   const others = [...new Set(legal.map((m) => m.path?.[0] ?? m.at))];
-  let how = await human.play(move, { drag, others, legal });
+  const pointless = !move.path?.length && move.at === undefined;
+  // a move with no point (a pass, a swap) is the game's button for it (def.actions: data-action = the move's id)
+  const button = () => press(game, game.page.locator(`#game-actions [data-action="${id}"]`).first(), human).then(() => 'button');
+  // placing with confirm: the first tap shows the ghost, the second places
+  const confirm = !pointless && (move.path?.length ?? 1) === 1 && (await game.page.evaluate((t) => window.__game.confirmsPlace?.(t) ?? false, game.touch ? 'touch' : 'mouse'));
+  let how = pointless ? await button() : await human.play(move, { drag, others, legal, confirm });
   const took = () => until(game, (s) => s.ply > before.ply || s.over || s.overlay === 'choose', { timeout, every: 60 }).then(() => true, () => false);
   if (!(await took())) {
     // a miss (a piece's body in the way, a toast, the camera moving): tap the path again, plainly
@@ -343,7 +348,8 @@ export async function playMove(game, id, { human = humanOf(game), drag = false, 
     const again = await state(game);
     if (again.ply === before.ply && again.legal.includes(id)) {
       how += ' (missed; tapped again)';
-      await human.play(move, { drag: false, others: [], legal });
+      if (pointless) await button();
+      else await human.play(move, { drag: false, others: [], legal, confirm });
       if (!(await took())) throw new Error(`move ${id} wasn't taken (${how}); state: ${JSON.stringify({ ...again, legal: again.legal.length }).slice(0, 400)}`);
     }
   }
