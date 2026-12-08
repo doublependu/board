@@ -198,8 +198,13 @@ bot's strength move by move; `skill.js` keeps the player's model between games. 
 
 ```js
 skill: { start: 600,                                   // a new player's rating
-         table: [[75, 300], [47, 870], [3.8, 2100]] }  // average loss per move → rating on this bot's scale, loss falling
+         table: [[75, 300], [47, 870], [3.8, 2100]],   // average loss per move → rating on this bot's scale, loss falling
+         streakCap: 2.5 }                              // optional: how far a winning (or losing) streak speeds the rating up
 ```
+
+`streakCap` (default 2.5) is for a game whose grading can't tell a strong player from a middling one (Connect 5: a shallow grader
+scores a hint follower's moves about as a one-ply player's). Its rating then climbs on results alone, and a strong player would win
+ten games in a row before the bot caught up; a higher cap (Connect 5: 4) lets a streak move the rating faster.
 
 Measure the table, don't guess it: chess's doesn't fit other games (in checkers forced captures make every move look accurate). See
 `games/checkers/tools/calibrate.mjs`: each test strategy's rating comes from its score against fixed levels (`--vs`), and its loss is

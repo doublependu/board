@@ -13,7 +13,7 @@ import { pickMove, mulberry32 } from '@board/shared/bots/strength.js';
 import { Match } from '@board/shared/game/match.js';
 import rules, { nameOf, SWAP_PLY } from '../rules.js';
 import { boardFrom, createEngine, vcf, vct, T, WIN, SWAP } from './engine.js';
-import { connect5Params } from '../skill.js';
+import { connect5Params, seatEdge } from '../skill.js';
 
 const NEIGHBOURS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 
@@ -98,7 +98,9 @@ export function createBrain({ ttBits = 18 } = {}) {
     search,
     choose(req) {
       const state = stateOf(req);
-      const p = connect5Params(req.elo ?? 1200);
+      // the bot gives the weaker seat the edge the other one has (skill.js seatEdge): White's in freestyle, Black's in the Swap opening
+      const asked = req.elo ?? 1200;
+      const p = connect5Params(asked + (state.turn === 0 ? -1 : 1) * seatEdge(asked, state.swap));
       const rng = mulberry32(((req.seed ?? 1) ^ Math.imul(state.ply + 1, 2654435761)) >>> 0);
       if (state.win || state.stones >= state.n * state.n) return result(null, { elo: p.elo });
       const book = opening(state, rng, p.elo >= 1400);
@@ -119,7 +121,7 @@ export function createBrain({ ttBits = 18 } = {}) {
       }
       if (p.oversight > 0 && rng() < p.oversight) {
         const list = b.candidates({ wide: true });
-        const pool = list.slice(0, Math.max(4, Math.min(list.length, 14)));
+        const pool = list.slice(0, Math.max(4, Math.min(list.length, p.pool ?? 14)));
         return result(idOf(b, pool[Math.floor(rng() * pool.length)]), { oversight: true, elo: p.elo });
       }
       if (p.vct) {

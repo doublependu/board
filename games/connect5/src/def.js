@@ -78,7 +78,8 @@ export const def = {
     // (in a lesson the seats change when Pip asks for a move, after the buttons were set: show it, and submit refuses it out of turn)
     const mine = ctrl.room ? match.turn === ctrl.mySeat : ctrl.mode === 'lesson' || ctrl.seats?.[match.turn] === 'you';
     if (!mine || match.over) return [];
-    return [{ label: 'Swap colours', id: 'swap', primary: true, run: () => ctrl.submit('swap') }];
+    // not primary: in the HUD, #game-actions .btn's dark background wins over .btn.primary's, and its dark text can't be read (a shared request)
+    return [{ label: 'Swap colours', id: 'swap', run: () => ctrl.submit('swap') }];
   },
   explain,
   explainHint,

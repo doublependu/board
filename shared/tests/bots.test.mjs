@@ -76,3 +76,14 @@ test('expectimax plays the full roll at 1 and 2 plies, and a won race is worth 1
   assert.equal(h.best, 'full');
   assert.ok(h.margin > 0);
 });
+
+test('updateAfterGame: streakCap leaves the default step alone and lets a long winning streak climb faster', async () => {
+  const { newPlayerModel, updateAfterGame } = await import('../src/bots/skill.js');
+  const run = (opts) => {
+    let m = newPlayerModel(750);
+    for (let g = 0; g < 7; g++) m = updateAfterGame(m, { aiElo: m.rating, score: 1, ...opts });
+    return m.rating;
+  };
+  assert.equal(run({}), run({ streakCap: 2.5 }));
+  assert.ok(run({ streakCap: 4 }) > run({}) + 100, `${run({ streakCap: 4 })} vs ${run({})}`);
+});

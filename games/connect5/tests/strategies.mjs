@@ -1,7 +1,7 @@
 // The test strategies for Connect 5 (ai/plan_0.md, "Checks"), written apart from the bot so that a bot's weakness can't hide (they
 // read the board with src/shape.js, not the bot's tables):
 //
-//   novice   makes five when it can and blocks a four, and otherwise plays next to the stones, mostly its own, at random
+//   novice   a beginner: makes five when it can and blocks a four, else mostly lengthens its longest line (it doesn't see threes)
 //   solid    a one-ply heuristic of its own: each point scored by the threats it makes and the ones it takes away
 //   learner  follows the hint: headless, the bot's own hint (what 💡 shows); in the browser, it presses 💡 and plays the move named in
 //            the toast
@@ -63,7 +63,25 @@ function swapChoice(match, rng, how) {
   return close ? 'swap' : null;
 }
 
-/** Novice: five if it can, a four blocked, else a random point next to its own stones (or any stone) */
+/** The longest run of colour c a stone at p would join, in any direction */
+function runAt(state, p, c) {
+  const { n } = state;
+  let best = 0;
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    let len = 1;
+    for (const s of [1, -1]) {
+      let x = (p % n) + dx * s, y = Math.floor(p / n) + dy * s;
+      while (x >= 0 && y >= 0 && x < n && y < n && at(state, y * n + x) === c) { len++; x += dx * s; y += dy * s; }
+    }
+    best = Math.max(best, len);
+  }
+  return best;
+}
+
+/**
+ * Novice: a beginner who knows the goal and sees fours, but not threes: five if it can, a four blocked, else (mostly) a point that
+ * makes its longest line longer, or one next to its stones at random
+ */
 export function novice(match, rng = Math.random) {
   if (!match.legal().length) return null;
   const sw = swapChoice(match, rng, 'random');
@@ -76,7 +94,12 @@ export function novice(match, rng = Math.random) {
   const block = near.find((p) => threatAt(st, p, them) === 'five');
   if (block !== undefined) return nameOf(n, block);
   const own = nextTo(st, me);
-  return nameOf(n, pick(own.length && rng() < 0.7 ? own : near, rng));
+  if (own.length && rng() < 0.7) {
+    const runs = own.map((p) => runAt(st, p, me));
+    const top = Math.max(...runs);
+    return nameOf(n, pick(own.filter((_, i) => runs[i] === top), rng));
+  }
+  return nameOf(n, pick(own.length ? own : near, rng));
 }
 
 const ATTACK = { five: 1e6, open4: 1e5, double4: 1e5, four3: 3e4, double3: 6000, four: 900, open3: 800, three: 120 };

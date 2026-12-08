@@ -20,7 +20,7 @@ const OPTIONS = { swap: process.argv.includes('--swap') };
 const GRADE = 20000;
 const levelElo = (L) => Math.min(2400, 350 + (L - 1) * 230);
 // the strategies' strength on the bot's scale, measured with --vs (the elo each scores about 50% against)
-const STRATEGY_ELO = { novice: 330, solid: 870, learner: 2100 }; // placeholders until --vs measures them
+const STRATEGY_ELO = { novice: 580, solid: 1080, learner: 2190 };
 
 function mulberry32(a) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
