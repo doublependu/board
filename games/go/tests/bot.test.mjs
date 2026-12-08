@@ -112,6 +112,10 @@ test('the seat edge: the bot plays White below the level and Black above it; not
   assert.equal(brain.choose(req(m, { elo: 800 })).elo, 770);
   assert.equal(brain.choose(req(m, { elo: 310 })).elo, 300);
   assert.equal(brain.choose(req(m, { elo: 2400 })).elo, 2400);
+  // at the top it turns round, within the room: at 2360 White plays 40 above and Black 40 below
+  assert.equal(brain.choose(req(m, { elo: 2360 })).elo, 2400);
+  const b = new Match(rules, { options: { size: 9 }, seed: 3 });
+  assert.equal(brain.choose(req(b, { elo: 2360 })).elo, 2320);
 });
 
 test('Capture Go: the bot takes the stone in atari (the capture wins)', () => {
@@ -147,7 +151,8 @@ test('levels: more playouts and fewer slips as the elo rises', () => {
   // the seat edge: White (komi) has it up to 1500, then it fades out by 1800
   assert.equal(seatEdge(800), 30);
   assert.equal(seatEdge(1650), 15);
-  assert.equal(seatEdge(2000), 0);
+  assert.equal(seatEdge(1800), 0);
+  assert.equal(seatEdge(2200), -40);
   // every board's budget grows with the elo, and the top is the size's own
   for (const n of [5, 7, 13, 19]) assert.ok(goParams(2400, n).playouts > goParams(1500, n).playouts && goParams(1500, n).playouts >= goParams(300, n).playouts, `${n}`);
 });

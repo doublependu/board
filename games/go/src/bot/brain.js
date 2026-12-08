@@ -200,10 +200,12 @@ export function createBrain() {
     choose(req) {
       const m = matchOf(req);
       const st = m.state;
-      // the White seat has the edge below about 1700 (komi: skill.js seatEdge): the bot plays it that much below the level and Black
-      // that much above, as far as the scale has room both ways. `edge: false` plays the level itself (tools/sim.mjs, calibrate.mjs)
+      // the seat with the edge (White below about 1800, for komi; Black from about 2000: skill.js seatEdge) is played that much below
+      // the level and the other seat that much above it, as far as the scale has room both ways. `edge: false` plays the level itself
+      // (tools/sim.mjs, calibrate.mjs)
       const asked = req.elo ?? 1200;
-      const edge = req.edge === false ? 0 : Math.min(seatEdge(asked), Math.max(0, MAX_ELO - asked), Math.max(0, asked - MIN_ELO));
+      const e = req.edge === false ? 0 : seatEdge(asked);
+      const edge = Math.sign(e) * Math.min(Math.abs(e), Math.max(0, MAX_ELO - asked), Math.max(0, asked - MIN_ELO));
       const p = req.params ?? goParams(asked + (st.turn === 0 ? edge : -edge), st.n); // params: a tuning tool’s own levels
       const seed = ((req.seed ?? 1) ^ Math.imul(m.ply + 1, 2654435761)) >>> 0;
       const rng = mulberry32(seed);

@@ -55,18 +55,25 @@ export function directorScore(winrate) {
  * below: 69% at 350 and 56% at 580; ±60: 63% at 810, 51% at 1040, 64% at 1270 and 69% at 1500. The test strategies scored 20–35 points
  * more as White than as Black at their own levels, and Solid's gap hardly moves with the edge (at 700, as Black: 30% with none, 33%
  * at ±60, 36% at ±90): it loses as Black by komi on a full board (44 to 37 + 7.5, again and again), whatever White's level.
+ * At the top it turns round: Black won 57–60% of the games between equals from 2190 up (the bot against itself, and the Learner
+ * against the top level played out: 120 games), so there the bot plays stronger as White and weaker as Black, as far as there's room.
  */
 export function seatEdge(elo) {
   if (elo <= 1500) return 30;
-  if (elo < 1800) return (30 * (1800 - elo)) / 300;
-  return 0;
+  if (elo <= 1800) return (30 * (1800 - elo)) / 300;
+  if (elo < 2100) return (-40 * (elo - 1800)) / 300;
+  return -40;
 }
 
 /** The top level's playouts per board size (about 1.5 s on a laptop, a few seconds on a phone) */
 export const TOP = { 5: 20000, 7: 14000, 9: 9000, 13: 3600, 19: 1800 };
 const topOf = (n) => TOP[n] ?? Math.round(9000 * Math.pow(81 / (n * n), 1.1));
-/** The hints and the analysis: the top level's budget (a hint follower then plays about as well as the top level) */
-export const hintPlayouts = (n) => topOf(n);
+/**
+ * The hints and the analysis: half the top level's budget (about 2300 on 9×9, far above nearly every player, and quick on a phone).
+ * With the top's own budget a hint follower played as well as the top level, so at the top of the scale the adaptive bot had no room
+ * to play stronger in either seat: the Learner won 64–68% after game 5 (75% as Black) on two seeds of three.
+ */
+export const hintPlayouts = (n) => Math.round(topOf(n) * 0.5);
 /** The grade of a human move (the adaptive bot's): every move scored by one search while you think */
 export const gradePlayouts = (n) => Math.round(topOf(n) * 0.4);
 
