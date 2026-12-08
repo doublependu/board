@@ -62,6 +62,10 @@ export function normalizeModel(m, start = 850) {
  * @param acpl human average centipawn loss over informative moves, or null
  * @param samples number of informative human moves behind `acpl`
  * @param accuracy mean Lichess-style accuracy (kept for display/history only)
+ * @param streakCap how far a streak of the same result (and one-sided recent results) can speed the rating up, as a factor on the
+ *   step; default 2.5. A game whose grading can't tell strong players from middling ones (in Connect 5 a hint-following player
+ *   and a one-ply one lose about as much a move by a shallow grader) climbs on results alone, and needs a higher cap to reach a
+ *   strong player's level within a few games: def.skill.streakCap.
  */
 /** The graded moves of the last `games` games ({ sum, n }: their total loss and count), for an estimate steadier than one game's */
 export function pastLoss(history = [], games = 5) {
@@ -70,7 +74,7 @@ export function pastLoss(history = [], games = 5) {
   return { sum, n };
 }
 
-export function updateAfterGame(model, { aiElo, score, acpl = null, samples = 0, accuracy = null, table = null }) {
+export function updateAfterGame(model, { aiElo, score, acpl = null, samples = 0, accuracy = null, table = null, streakCap = 2.5 }) {
   const m = normalizeModel(model);
   // Streaks of the same result mean the estimate is off: move faster.
   let streak = 1;
@@ -79,7 +83,7 @@ export function updateAfterGame(model, { aiElo, score, acpl = null, samples = 0,
   const last = [...m.history.slice(-4).map((h) => h.score), score];
   const recent = last.reduce((a, b) => a + b, 0) / last.length;
   const oneSided = last.length >= 5 && (recent >= 0.7 || recent <= 0.3) ? 1.6 : 1;
-  const K = Math.max(64, 180 / (1 + m.games * 0.5)) * Math.min(2.5, (1 + 0.4 * (streak - 1)) * oneSided);
+  const K = Math.max(64, 180 / (1 + m.games * 0.5)) * Math.min(streakCap ?? 2.5, (1 + 0.4 * (streak - 1)) * oneSided);
   let r = m.rating + K * (score - expectedScore(m.rating, aiElo));
   // the moves themselves: the rating the average loss of this and the last few games implies, trusted more in the first games and
   // the more moves there were; later the results lead

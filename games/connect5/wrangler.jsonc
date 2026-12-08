@@ -1,0 +1,9 @@
+{
+  // Connect 5: an assets-only Worker, served at its Custom Domain only (workers.dev and preview URLs are off)
+  "name": "connect5",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false,
+  "workers_dev": false,
+  "routes": [{ "pattern": "bo3.maize.live", "custom_domain": true }],
+  "assets": { "directory": "./dist", "not_found_handling": "none" }
+}

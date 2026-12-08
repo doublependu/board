@@ -428,7 +428,7 @@ export class Controller {
         if (this.settings.difficulty === 'auto' && !this.practiceLevel) {
           this.player = updateAfterGame(this.player, {
             aiElo: this.director.base, score, acpl: this.director.acpl(), samples: this.director.losses.length, accuracy: this.director.meanAccuracy(),
-            table: this.def.skill?.table
+            table: this.def.skill?.table, streakCap: this.def.skill?.streakCap
           });
           this.saves.savePlayer(this.player);
           rating = { before, after: this.player.rating, next: Math.round(gameBaseElo(this.player)) };
