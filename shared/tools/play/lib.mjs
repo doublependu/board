@@ -338,8 +338,9 @@ export async function playMove(game, id, { human = humanOf(game), drag = false, 
   const pointless = !move.path?.length && move.at === undefined;
   // a move with no point (a pass, a swap) is the game's button for it (def.actions: data-action = the move's id)
   const button = () => press(game, game.page.locator(`#game-actions [data-action="${id}"]`).first(), human).then(() => 'button');
-  // placing with confirm: the first tap shows the ghost, the second places
-  const confirm = !pointless && (move.path?.length ?? 1) === 1 && (await game.page.evaluate((t) => window.__game.confirmsPlace?.(t) ?? false, game.touch ? 'touch' : 'mouse'));
+  // placing with confirm: the first tap shows the ghost, the second places (not an `instant` move, which the first tap makes: a
+  // second would make it again once the first is in, as Go's toggle of a group in the count, which keeps the turn)
+  const confirm = !pointless && !move.instant && (move.path?.length ?? 1) === 1 && (await game.page.evaluate((t) => window.__game.confirmsPlace?.(t) ?? false, game.touch ? 'touch' : 'mouse'));
   let how = pointless ? await button() : await human.play(move, { drag, others, legal, confirm });
   const took = () => until(game, (s) => s.ply > before.ply || s.over || s.overlay === 'choose', { timeout, every: 60 }).then(() => true, () => false);
   if (!(await took())) {

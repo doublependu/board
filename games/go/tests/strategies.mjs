@@ -222,6 +222,26 @@ export async function lessonMove(game) {
   return (legal.find((m) => m.id === 'done') ?? legal.find((m) => m.id === 'pass') ?? legal[0]).id;
 }
 
+/**
+ * The room test's player (shared/tools/play/room.mjs): Solid, and in the count it toggles a chain and toggles it back before it
+ * agrees, so the marking's toggles and Done go through the room too (each page must show the same marking after each).
+ */
+export function roomMove(match, rng = Math.random) {
+  const st = match.state;
+  if (st.phase !== 'mark') return solid(match, rng);
+  const mine = [];
+  for (let k = match.records.length - 1; k >= 0; k--) {
+    const r = match.records[k];
+    if (r.pass) break;
+    if (r.mark && r.side === st.turn) mine.push(r);
+  }
+  if (mine.length >= 2) return 'done';
+  const marks = match.legal().filter((m) => m.mark);
+  if (!marks.length) return 'done';
+  if (mine.length === 1) return marks.find((m) => mine[0].mark.points.includes(m.at))?.id ?? 'done';
+  return marks[0].id;
+}
+
 /** Strategies that act on the page themselves (the rest are pure, and the runner plays their move) */
 export const UI = { clicker, learner: learnerUI };
 

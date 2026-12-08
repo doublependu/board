@@ -11,6 +11,7 @@
 //   npm run room -- --p3p2 ~/src/p3p2 --plies 20
 //   P3P2_OWNER_PASSWORD=… npm run room -- --server http://localhost:8080
 //   npm run room -- --lag            # through p3p2's lag proxy: 150 ms ± 50 each way, and the connection cut every 45 s
+//   SIZE=7 npm run room -- --plies 200   # the game's own SETTINGS (tests/strategies.mjs) seed every page's; long enough to end it
 //   NOVIDEO=1 HEADED=1 npm run room
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -150,7 +151,7 @@ const p3p2Button = (p) => p.page.locator('p3p2-panel button[aria-label^="Multipl
 /** Opens the game from the invite, and joins under `name` in p3p2's panel */
 async function person(browser, name, profile, invite) {
   const p = await lib.openGame(browser, game.url, {
-    profile, query: `room=${encodeURIComponent(invite)}`, video: video ? join(DIR, name) : null, settings: { animSpeed: 2 }
+    profile, query: `room=${encodeURIComponent(invite)}`, video: video ? join(DIR, name) : null, settings: { animSpeed: 2, ...(strategies?.SETTINGS ?? {}) }
   });
   p.name = name;
   lib.humanOf(p, { rng: lib.scriptRng(args.seed + name.length) });
@@ -186,7 +187,8 @@ async function playOne(people, rng) {
   if (i < 0) { issues.push({ type: 'nobody-on-move', turn: s.turn }); return false; }
   const mover = people[i];
   const mine = all[i];
-  const pick = strategies?.STRATEGIES?.solid ?? strategies?.STRATEGIES?.novice;
+  // a game's own room player (Go's plays the count's marking out), else its solid one
+  const pick = strategies?.roomMove ?? strategies?.STRATEGIES?.solid ?? strategies?.STRATEGIES?.novice;
   let id = pick ? pick(lib.matchOf(mine, strategies.rules), rng) : null;
   if (!mine.legal.includes(id)) id = mine.legal[Math.floor(rng() * mine.legal.length)];
   const t0 = Date.now();
@@ -270,6 +272,11 @@ try {
   // The game, every page agreeing after every move. Halfway, the guest reloads.
   const rng = lib.scriptRng(args.seed);
   let disagreed = 0;
+  // a long run (--plies above 24) may end the game by its rules: the phone turns and the guest reloads within the first 24 plies,
+  // and the next game waits 25 s, so the checks of the game that ended can still see its game-over box
+  const span = Math.min(args.plies, 24);
+  const timersNow = args.plies > 24 ? { ...TIMERS, next: 25000 } : TIMERS;
+  if (timersNow !== TIMERS) for (const p of people) await shortTimers(p, timersNow);
   for (let k = 0; k < args.plies; k++) {
     const r = await playOne(people, rng);
     if (!r) break;
@@ -280,7 +287,7 @@ try {
       const scene = await p.page.evaluate(() => window.__game.checkScene());
       if (scene.length) issues.push({ type: 'scene-mismatch', who: p.name, ply: r.ply, scene: scene.slice(0, 3) });
     }
-    if (k === Math.floor(args.plies / 4)) {
+    if (k === Math.floor(span / 4)) {
       // the phone turned mid-game: the canvas fills it, and every page still agrees
       const vp = grace.page.viewportSize();
       await grace.page.setViewportSize({ width: vp.height, height: vp.width });
@@ -290,15 +297,28 @@ try {
       await grace.page.setViewportSize(vp);
       await new Promise((r) => setTimeout(r, 500));
     }
-    if (k === Math.floor(args.plies / 2)) {
+    if (k === Math.floor(span / 2)) {
       await grace.page.reload();
       const back = await untilRoom(grace, (x) => x.seat === 1, 20000);
       await closePanel(grace);
       check('after a reload the guest is back in the same seat and game', back?.seat === 1 && !!(await agree(people)), { ply: r.ply });
-      await shortTimers(grace);
+      await shortTimers(grace, timersNow);
     }
   }
   check(`${report.moves.length} plies played, every page agreeing after each`, report.moves.length >= Math.min(args.plies, 6) && !disagreed, { plies: report.moves.length });
+  // a game that ended by its own rules (Go's count after the marking, with --plies long enough): the same result on every page
+  const ended = await agree(people);
+  const endedByRules = !!ended?.[0]?.over;
+  // the table holds the moves the script played, in order (a tap that made another move than meant would still move the ply on)
+  if (ended) {
+    const table = ended[0].moves;
+    const same = table.length === report.moves.length && table.every((m, k) => m === report.moves[k]);
+    check('the table holds the moves played, in order', same, same ? { moves: table.length } : { played: report.moves.slice(-12), table: table.slice(-12) });
+  }
+  if (endedByRules) {
+    const r0 = JSON.stringify(ended[0].result);
+    check('the game ended by its rules, with the same result on every page', ended.every((x) => x.over && JSON.stringify(x.result) === r0), { result: ended[0].result?.reason });
+  }
 
   // Mo reloads: having said "just watch", Mo is not asked again.
   await mo.page.reload();
@@ -306,10 +326,11 @@ try {
   await closePanel(mo);
   await mo.page.waitForTimeout(1500);
   check('after a reload, "just watch" is not asked again', (await mo.page.evaluate(() => window.__game.overlay())) !== 'ask');
-  await shortTimers(mo);
+  await shortTimers(mo, timersNow);
 
-  // A draw: Ada offers; Grace says no to the question, thinks again, and accepts from ☰.
-  const s = await st(ada);
+  // A draw: Ada offers; Grace says no to the question, thinks again, and accepts from ☰. (Not if the game has ended by its rules:
+  // then the game that ended is the one whose next game the checks below follow.)
+  const s = endedByRules ? ended[0] : await st(ada);
   if (!s.over) {
     await menu(ada, /Offer a draw/);
     await grace.page.getByRole('button', { name: 'Accept the draw' }).waitFor({ timeout: 10000 });
@@ -329,10 +350,10 @@ try {
 
   // Somebody waits, so the next game starts by itself. After a draw between two who sat down together, seat 0 (Ada) goes to the
   // back of the line; Grace stays and changes sides, and Lin comes in.
-  const n1 = (await room(ada)).n;
+  const n1 = endedByRules ? ended[0].room.n : (await room(ada)).n;
   const told = await until(async () => /Next game: .*back of the line/.test(await ada.page.locator('.overlay[data-name="over"]').textContent().catch(() => '')), 10000);
   check('the game-over box says who plays next, and who goes to the line', !!told);
-  const game2 = await agree(people, 20000, (all) => all.every((x) => x.room.n === n1 + 1));
+  const game2 = await agree(people, endedByRules ? 45000 : 20000, (all) => all.every((x) => x.room.n === n1 + 1));
   const r2 = game2 && Object.fromEntries(people.map((p, k) => [p.name, game2[k].room]));
   check('with somebody waiting, the next game starts by itself; the loser goes to the back, the winner stays',
     !!r2 && (s.over || (r2.Grace.seat === 0 && r2.Lin.seat === 1 && r2.Ada.place === 0 && r2.Ada.line.join() === 'Ada')),
