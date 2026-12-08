@@ -314,8 +314,101 @@ const iTempo = {
   }
 };
 
+// ---------------------------------------------------------------- Advanced
+
+const aVct = {
+  id: 'a-vct', title: 'Winning with threats (VCT)',
+  run: async (L) => {
+    await pos(L, ['E12', 'F11', 'G8', 'H10', 'J11'], ['K8', 'D9', 'M5', 'F13', 'L12']);
+    await L.say(['A chain of fours (VCF) is the surest win. When there isn’t one, open threes can force the way too: a <b>VCT</b>, a victory by continuous threats.', 'An open three must be answered, so it buys you a move, just like a four.']);
+    mark(L, ['G10'], ['F11', 'G10']);
+    await L.ask({ moves: ['G10'], say: 'Make an open three on the diagonal E12, F11, G10.', wrong: 'The glowing point makes the open three.' });
+    L.unmark();
+    await L.bot('H9');
+    mark(L, ['G9']);
+    await L.say(['White blocked at H9. Now G9 makes two open threes at once: G8, G9, G10 up the column, and G9, H10, J11 on the diagonal.', 'Your first three put the second stone in place.']);
+    await L.ask({ moves: ['G9'], say: 'Make the three-three.', wrong: 'The glowing point makes two open threes.' });
+    L.unmark();
+    await L.bot('K12');
+    await openFourThenFive(L, ['G7', 'G11'], { G7: ['G11', 'G6'], G11: ['G7', 'G12'] }, 'White blocked the diagonal: make an open four up the column.');
+    await L.say('Three, three-three, open four, five. The bot searches for these chains too, at its higher levels.');
+  }
+};
+
+const aOpenings = {
+  id: 'a-openings', title: 'Direct and diagonal openings',
+  run: async (L) => {
+    await pos(L, [], []);
+    await L.say('Openings are named by where White’s first stone goes, next to Black’s centre stone.');
+    mark(L, ['H8']);
+    await L.ask({ moves: ['H8'], say: 'Start at the centre.', wrong: 'The centre: H8.' });
+    L.unmark();
+    await L.bot('H9');
+    await L.say('White’s stone is straight next to yours: a <b>direct</b> opening.');
+    const near = ['G7', 'J7', 'G8', 'J8', 'G9', 'J9', 'H7'];
+    mark(L, near);
+    await L.ask({ moves: near, say: 'Place your second stone close to both: any glowing point.', wrong: 'Keep it close: one of the glowing points.' });
+    L.unmark();
+    await pos(L, [], []);
+    mark(L, ['H8']);
+    await L.ask({ moves: ['H8'], say: 'The centre again.', wrong: 'The centre: H8.' });
+    L.unmark();
+    await L.bot('J9');
+    await L.say('This time White’s stone touches yours only at the corner: a <b>diagonal</b> (or indirect) opening.');
+    const diag = ['G7', 'H7', 'J7', 'G8', 'J8', 'G9', 'H9'];
+    mark(L, diag);
+    await L.ask({ moves: diag, say: 'Your second stone: close to both again.', wrong: 'Keep it close: one of the glowing points.' });
+    L.unmark();
+    await L.quiz('White’s first stone touches Black’s only at a corner. Which opening is that?', ['Direct', 'Diagonal'], 1, ['Direct means straight next to it; touching at the corner is diagonal.']);
+    await L.say('In both, Black’s best second stones stay within a step or two of the first two. Far away, they don’t help each other.');
+  }
+};
+
+const aSwap = {
+  id: 'a-swap', title: 'Black’s advantage and the Swap opening',
+  run: async (L) => {
+    await L.setup({ black: [], white: [], turn: 0 }, { options: { size: 15, swap: true } });
+    await L.say(['Moving first is a big advantage. In the 1990s, computers proved that on an open 15×15 board Black can always force a win with perfect play.', 'The <b>Swap opening</b> (a setting) makes it fair.']);
+    await L.say('Black places three stones: black, white, black. Watch.');
+    await L.play(['H8', 'J9', 'J7']);
+    mark(L, ['H8', 'J7', 'J9']);
+    await L.say(['Now White chooses: <b>swap</b>, taking the two black stones (the colours change over, and the other player moves next), or play on as White.', 'So Black places the three stones to be as even as possible: a good placing leaves White nothing to gain either way.']);
+    L.unmark();
+    await L.quiz('If Black places three stones that make a strong black shape, what does White do?', ['Plays on as White', 'Swaps, and takes the strong stones'], 1,
+      ['White would swap, and enjoy Black’s strong shape. That’s why Black keeps them even.']);
+    await L.bot('swap');
+    await L.say('White swapped: the stones changed colour. Black, with one stone now, moves next.');
+    mark(L, ['G9', 'K6'], ['H8', 'J7']);
+    await L.say('You play Black from here. White’s two stones, H8 and J7, make a diagonal two.');
+    await L.ask({ moves: ['G9', 'K6'], say: 'Place a stone at one end of White’s diagonal.', wrong: 'Block the diagonal at one of its glowing ends.' });
+    L.unmark();
+    await L.say('In this game you choose the Swap opening in Settings, under Rules. Against the bot, it decides to swap or not by searching both choices.');
+  }
+};
+
+const aRenju = {
+  id: 'a-renju', title: 'Renju’s restrictions, in brief',
+  run: async (L) => {
+    await pos(L, ['F8', 'G8', 'H6', 'H7'], ['G10', 'L7', 'E5', 'L11']);
+    await L.say(['Tournaments play <b>Renju</b>, a version that limits Black to balance its first move.', 'In Renju, Black may not make a three-three, a four-four, or six or more in a row. White has no limits.']);
+    mark(L, ['H8']);
+    await L.say('Here H8 is a three-three. In Renju, Black couldn’t play it. Here, in freestyle, it’s allowed.');
+    L.unmark();
+    await L.quiz('In Renju, which of these is Black allowed to make?', ['A three-three', 'A four-three', 'Six in a row'], 1,
+      ['The three-three is forbidden for Black in Renju.', '', 'Six in a row (an overline) doesn’t count for Black in Renju.']);
+    await pos(L, ['E8', 'F8', 'G8', 'H6', 'H7'], ['D8', 'G9', 'J6', 'K10', 'F5']);
+    mark(L, ['H8']);
+    await L.say('The four-three is Black’s winning shape in Renju. This game’s “Exactly five” setting is close to Renju’s overline rule, but for both colours: six in a row doesn’t win.');
+    await L.ask({ moves: ['H8'], say: 'Make the four-three: allowed even in Renju.', wrong: 'The glowing point makes a four and an open three.' });
+    L.unmark();
+    await L.bot('J8');
+    await openFourThenFive(L, ['H5', 'H9'], { H9: ['H10', 'H5'], H5: ['H4', 'H9'] });
+  }
+};
+
 export const TRACKS = [
   { id: 'basics', title: 'Basic moves', practice: 2, lessons: [bPlacing, bFive, bBlocking, bFull] },
   { id: 'beginner', title: 'Beginner', practice: 4, lessons: [gThrees, gBlock3, gFour, gDirections, gCentre] },
-  { id: 'intermediate', title: 'Intermediate', practice: 6, lessons: [iFourThree, iThreeThree, iVcf, iDefend4, iTempo] }
+  { id: 'intermediate', title: 'Intermediate', practice: 6, lessons: [iFourThree, iThreeThree, iVcf, iDefend4, iTempo] },
+  { id: 'advanced', title: 'Advanced', practice: 8, lessons: [aVct, aOpenings, aSwap, aRenju] }
 ];

@@ -75,7 +75,8 @@ export const def = {
   /** The Swap opening's choice: White takes Black's stones, or places a stone */
   actions(match, ctrl) {
     if (!match.find('swap')) return [];
-    const mine = ctrl.room ? match.turn === ctrl.mySeat : ctrl.seats?.[match.turn] === 'you';
+    // (in a lesson the seats change when Pip asks for a move, after the buttons were set: show it, and submit refuses it out of turn)
+    const mine = ctrl.room ? match.turn === ctrl.mySeat : ctrl.mode === 'lesson' || ctrl.seats?.[match.turn] === 'you';
     if (!mine || match.over) return [];
     return [{ label: 'Swap colours', id: 'swap', primary: true, run: () => ctrl.submit('swap') }];
   },
