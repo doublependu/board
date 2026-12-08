@@ -2,6 +2,8 @@
 // engine of its own in bot/engine.js). A board of size n is an array of n * n cells, point = y * n + x, y = 0 on Black's side (row 1
 // in Go's coordinates) and x = 0 on the left (column A). A cell is 0 empty, 1 black, 2 white: a side s (0 Black, 1 White) plays the
 // colour s + 1.
+import { ownership } from './engine.js';
+
 export const EMPTY = 0, BLACK = 1, WHITE = 2;
 export const colorOf = (side) => side + 1;
 export const other = (color) => 3 - color;
@@ -206,77 +208,19 @@ export function handicapPoints(n, count) {
 
 // ---- a quick, deterministic estimate of which stones are dead (the rules' starting marking after two passes)
 
-function rng32(seed) {
-  let a = seed >>> 0 || 1;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
 /**
- * One light playout from b: random moves that don't fill their own eyes or throw a group into atari; stops after two passes. The
- * final board. Moves are played in place, and the empty points kept in a list, so a playout on 19 × 19 costs a few milliseconds.
- */
-function lightPlayout(b0, n, toMove, rnd) {
-  const b = Array.from(b0);
-  const N = n * n;
-  const nb = neighbours(n);
-  const empties = [], at = new Int32Array(N).fill(-1);
-  const add = (p) => { at[p] = empties.length; empties.push(p); };
-  const drop = (p) => { const i = at[p], last = empties.pop(); if (last !== p) { empties[i] = last; at[last] = i; } at[p] = -1; };
-  for (let p = 0; p < N; p++) if (!b[p]) add(p);
-  const libsOf = (p) => { const c = chainAt(b, n, p); return c; };
-  /** Plays p in place if it's a sensible move: true if played */
-  const attempt = (p, color, ko) => {
-    if (p === ko || isEye(b, n, p, color)) return 0;
-    b[p] = color;
-    const opp = other(color);
-    let taken = null;
-    for (const q of nb[p]) {
-      if (b[q] !== opp) continue;
-      const c = libsOf(q);
-      if (c.libs.length === 0) { taken ??= []; for (const s of c.stones) { b[s] = EMPTY; taken.push(s); } }
-    }
-    const own = libsOf(p);
-    if (own.libs.length === 0 || (own.libs.length === 1 && own.stones.length > 1 && !taken)) {
-      b[p] = EMPTY;
-      return 0;
-    }
-    drop(p);
-    if (taken) for (const s of taken) add(s);
-    return taken && taken.length === 1 && own.stones.length === 1 && own.libs.length === 1 ? taken[0] + 1 : -1;
-  };
-  let color = toMove, passes = 0, ko = -1;
-  for (let move = 0; move < N * 3 && passes < 2; move++) {
-    let r = 0;
-    // a few random picks, then every empty point from a random start
-    for (let k = 0; k < 6 && !r && empties.length; k++) r = attempt(empties[Math.floor(rnd() * empties.length)], color, ko);
-    if (!r && empties.length) {
-      const start = Math.floor(rnd() * empties.length), list = empties.slice();
-      for (let k = 0; k < list.length && !r; k++) r = attempt(list[(start + k) % list.length], color, ko);
-    }
-    if (r) { passes = 0; ko = r > 0 ? r - 1 : -1; } else { passes++; ko = -1; }
-    color = other(color);
-  }
-  return b;
-}
-
-/**
- * The stones that look dead: each chain whose points end up, over a few light playouts, mostly held by the other colour.
- * Deterministic (seeded by the board), so every page proposes the same marking.
+ * The stones that look dead: each chain whose points end up, over a few of the bot's playouts (bot/engine.js: captures, escapes,
+ * patterns, never filling an own eye), mostly held by the other colour. Deterministic (seeded by the board), so every page proposes
+ * the same marking.
  */
 export function estimateDead(b, n, toMove = BLACK, playouts = null) {
-  const count = playouts ?? (n <= 9 ? 48 : n <= 13 ? 32 : 24);
-  const rnd = rng32(hashOf(b) % 4294967296);
-  const own = new Float32Array(n * n);
-  for (let k = 0; k < count; k++) {
-    const end = lightPlayout(b, n, k % 2 ? other(toMove) : toMove, rnd);
-    const area = areaMap(end, n);
-    for (let p = 0; p < n * n; p++) own[p] += area[p] === BLACK ? 1 : area[p] === WHITE ? -1 : 0;
-  }
+  const count = playouts ?? (n <= 9 ? 64 : n <= 13 ? 40 : 28);
+  const own = ownership(b, n, toMove, count, hashOf(b) % 4294967296);
   const dead = [];
   for (const c of chains(b, n)) {
     let sum = 0;
     for (const s of c.stones) sum += own[s];
-    const mean = sum / c.stones.length / count; // +1: Black holds it, -1: White does
+    const mean = sum / c.stones.length; // +1: Black holds it, -1: White does
     const mine = c.color === BLACK ? mean : -mean;
     if (mine < -0.3) dead.push(...c.stones);
   }
