@@ -1,5 +1,6 @@
 // npm run sim: the bot against itself, headless, by level (ai/plan_0.md, "Checks"). Each level L (elo 350 + (L − 1) × 230, as the
-// controller's levelElo) plays the level below it, sides alternating; the game's seed changes per game, and so do the searches'.
+// controller's levelElo) plays the level below it, sides alternating; the game's seed changes per game, and so do the searches'. The
+// levels play without their seat edge (src/skill.js seatEdge), so the steps are the ladder's own.
 // Checks:
 //   - no stuck game: every bot move is legal (the marking after two passes too), no bot returns nothing while there are moves, and
 //     every game ends by the rules (the count, a capture in Capture Go) within MAX_PLIES;
@@ -28,7 +29,7 @@ function playGame({ upper, lower, upperSide, seed, options }) {
   while (!match.over) {
     if (match.ply >= maxPlies(match.state.n)) return { stuck: `no result after ${match.ply} plies`, plies: match.ply, moves: match.ids };
     const side = match.turn;
-    const r = brains[side].choose({ options: match.options, seed: (seed + match.ply * 7919) >>> 0, moves: match.ids.slice(), elo: levelElo(level[side]) });
+    const r = brains[side].choose({ options: match.options, seed: (seed + match.ply * 7919) >>> 0, moves: match.ids.slice(), elo: levelElo(level[side]), edge: false });
     if (!r.id) return { stuck: `level ${level[side]} returned no move with ${match.legal().length} legal`, plies: match.ply, moves: match.ids };
     if (!match.find(r.id)) return { stuck: `level ${level[side]} played an illegal move ${r.id}`, plies: match.ply, moves: match.ids };
     match.play(r.id);

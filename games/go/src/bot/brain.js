@@ -2,6 +2,7 @@
 // level (src/skill.js), passing at the end, and the marking of dead stones. Requests are { options, seed, moves, elo } (shared/API.md):
 //
 //   choose   the bot's move: a stone, a pass, or in the marking a toggle, 'done' or 'resume'      → { id, score, winrate, playouts, elo }
+//            (its score is for the director: skill.js directorScore)
 //   analyze  the position from the side to move's view                                             → { score, best, winrate, ownership }
 //   hint     the best move (the top level's search)                                                → { best, score }
 //   grade    every move scored by one search (the adaptive bot grades your move as best − chosen) → { ply, choices, best, scores }
@@ -13,11 +14,11 @@
 // count already wins after your pass) and which stones it thinks are dead when the game is counted.
 import { Match } from '@board/shared/game/match.js';
 import { MCTS, pickByVisits } from '@board/shared/bots/mcts.js';
-import { mulberry32 } from '@board/shared/bots/strength.js';
+import { mulberry32, MIN_ELO, MAX_ELO } from '@board/shared/bots/strength.js';
 import rules, { scoreOf } from '../rules.js';
 import { estimateDead, areaMap, chains, colorOf, nameOf } from '../board.js';
 import { fromState, game, isEye, legalAt, prior, selfAtari, tacticsOf } from '../engine.js';
-import { goParams, hintPlayouts, gradePlayouts } from '../skill.js';
+import { goParams, hintPlayouts, gradePlayouts, directorScore, seatEdge } from '../skill.js';
 
 const SAFETY = typeof process === 'undefined' ? 1 : 0; // a time limit only in the browser, as a safety net
 const RAVE = 500;
@@ -199,7 +200,11 @@ export function createBrain() {
     choose(req) {
       const m = matchOf(req);
       const st = m.state;
-      const p = req.params ?? goParams(req.elo ?? 1200, st.n); // params: a tuning tool’s own levels
+      // the White seat has the edge below about 1700 (komi: skill.js seatEdge): the bot plays it that much below the level and Black
+      // that much above, as far as the scale has room both ways. `edge: false` plays the level itself (tools/sim.mjs, calibrate.mjs)
+      const asked = req.elo ?? 1200;
+      const edge = req.edge === false ? 0 : Math.min(seatEdge(asked), Math.max(0, MAX_ELO - asked), Math.max(0, asked - MIN_ELO));
+      const p = req.params ?? goParams(asked + (st.turn === 0 ? edge : -edge), st.n); // params: a tuning tool’s own levels
       const seed = ((req.seed ?? 1) ^ Math.imul(m.ply + 1, 2654435761)) >>> 0;
       const rng = mulberry32(seed);
       if (m.over) return { id: null, score: 0, elo: p.elo };
@@ -213,11 +218,11 @@ export function createBrain() {
       const best = s.children[0];
       let end = endgame(m, s);
       if (end === 'pass') end = prove(m, s) ?? end;
-      if (end) return { id: end, score: toScore(best.winrate), winrate: best.winrate, elo: p.elo, playouts: s.playouts };
+      if (end) return { id: end, score: directorScore(best.winrate), winrate: best.winrate, elo: p.elo, playouts: s.playouts };
       let move = best.move;
       if (p.temperature > 0) move = pickByVisits(s.children.map((c) => ({ move: c.move, visits: c.visits })), p.temperature, rng);
       const ch = s.children.find((c) => c.move === move) ?? best;
-      return { id: nameOf(ch.point, st.n), score: toScore(best.winrate), winrate: best.winrate, elo: p.elo, playouts: s.playouts };
+      return { id: nameOf(ch.point, st.n), score: directorScore(best.winrate), winrate: best.winrate, elo: p.elo, playouts: s.playouts };
     },
 
     analyze(req) {

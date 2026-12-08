@@ -1,9 +1,9 @@
 // node tools/calibrate.mjs: the average loss per move (in the grade's units: a winrate's 0.5 above even is +1000, so a move that drops
 // your winrate by 10% loses 200) of players of known strength, graded as the controller grades a human move (every legal stone's
-// winrate from one search; forced moves and decided positions left out). Each plays a bot of its own strength, as the adaptive bot
-// would be: a player's loss depends on how hard the positions are, and those depend on the opponent. The result is SKILL.table in
-// src/skill.js, which turns a player's average loss into a rating on this bot's own scale. The players: the bot's levels, and the test
-// strategies at the elo they score about 50% against (measure with --vs: each strategy against fixed elos).
+// winrate from one search; forced moves and decided positions, by SKILL.informative, left out). Each plays a bot of its own strength,
+// as the adaptive bot would be: a player's loss depends on how hard the positions are, and those depend on the opponent. The result is
+// SKILL.table in src/skill.js, which turns a player's average loss into a rating on this bot's own scale. The players: the bot's
+// levels, and the test strategies at the elo they score about 50% against (measure with --vs: each strategy against fixed elos).
 //   node tools/calibrate.mjs [--games 8] [--threads 10] [--size 9]
 //   node tools/calibrate.mjs --vs '[["solid",810],["solid",1040]]' [--games 12]
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -13,6 +13,7 @@ import { Match } from '@board/shared/game/match.js';
 import { isInformative } from '@board/shared/bots/skill.js';
 import rules from '../src/rules.js';
 import { createBrain } from '../src/bot/brain.js';
+import { SKILL } from '../src/skill.js';
 import { STRATEGIES } from '../tests/strategies.mjs';
 
 const sizeArg = process.argv.indexOf('--size');
@@ -21,8 +22,9 @@ const OPTIONS = { size: sizeArg >= 0 ? Number(process.argv[sizeArg + 1]) : 9 };
 const GRADE = 20000;
 const levelElo = (L) => Math.min(2400, 350 + (L - 1) * 230);
 // the strategies' strength on the bot's scale, measured with --vs (the elo each scores about 50% against)
-// (Novice 58% at 300 and 46% at 325; Solid 54% at 580 and 700, 25% at 810; Learner 96% at 2190, 33% at 2400: 24–48 games each)
-const STRATEGY_ELO = { novice: 330, solid: 720, learner: 2300 };
+// (Novice 68% at 300, 51% at 350, 33% at 400; Solid 59% at 580, 47% at 700, 35% at 810: 120–160 games each. Learner 96% at 2190,
+// 33% at 2400: 24 games each)
+const STRATEGY_ELO = { novice: 350, solid: 680, learner: 2300 };
 
 function mulberry32(a) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -35,13 +37,14 @@ function play({ who, opp, games, grade }) {
   for (let g = 0; g < games; g++) {
     const side = g % 2, seed = 1000 + g * 77, rng = mulberry32(seed);
     const m = new Match(rules, { seed, options: OPTIONS });
-    const req = (extra) => ({ options: m.options, seed: (seed + m.ply * 7919) >>> 0, moves: m.ids.slice(), ...extra });
+    // every level plays itself, with no seat edge (src/skill.js seatEdge): the sides alternate
+    const req = (extra) => ({ options: m.options, seed: (seed + m.ply * 7919) >>> 0, moves: m.ids.slice(), edge: false, ...extra });
     while (!m.over && m.ply < OPTIONS.size * OPTIONS.size * 3) {
       if (m.turn === side) {
         const g = grade && m.ply > 6 ? grader.grade(req({ maxNodes: GRADE })) : null;
         const id = typeof who === 'number' ? mover.choose(req({ elo: who })).id : STRATEGIES[who](m, rng);
         m.play(id);
-        if (g && g.choices > 1 && isInformative(g.best)) { lossSum += Math.min(600, Math.max(0, g.best - (g.scores[id] ?? g.best))); n++; }
+        if (g && g.choices > 1 && isInformative(g.best, SKILL.informative)) { lossSum += Math.min(600, Math.max(0, g.best - (g.scores[id] ?? g.best))); n++; }
       } else m.play(bot.choose(req({ elo: opp })).id);
     }
     const w = m.over ? m.result.winner : null;

@@ -8,7 +8,7 @@ import rules from '../src/rules.js';
 import { parsePoint, nameOf } from '../src/board.js';
 import { fromState, play as engPlay, legalAt, isEye, fixAtari, policyMove, libs, prior } from '../src/engine.js';
 import { createBrain, endgame, searchOf, markMove } from '../src/bot/brain.js';
-import { goParams } from '../src/skill.js';
+import { goParams, directorScore, seatEdge } from '../src/skill.js';
 
 const setup = (o) => new Match(rules, { options: { setup: o }, seed: 1 });
 const brain = createBrain();
@@ -102,6 +102,18 @@ test('the brain always plays a legal move, at every level and size, and the same
   }
 });
 
+test('the seat edge: the bot plays White below the level and Black above it; not with edge: false, nor at the ends of the scale', () => {
+  const brain = createBrain();
+  const m = new Match(rules, { options: { size: 9 }, seed: 3 });
+  assert.equal(brain.choose(req(m, { elo: 800 })).elo, 830);
+  assert.equal(brain.choose(req(m, { elo: 800, edge: false })).elo, 800);
+  assert.equal(brain.choose(req(m, { elo: 310 })).elo, 320);
+  m.play('E5');
+  assert.equal(brain.choose(req(m, { elo: 800 })).elo, 770);
+  assert.equal(brain.choose(req(m, { elo: 310 })).elo, 300);
+  assert.equal(brain.choose(req(m, { elo: 2400 })).elo, 2400);
+});
+
 test('Capture Go: the bot takes the stone in atari (the capture wins)', () => {
   const m = setup({ size: 5, mode: 'capture', black: ['C3', 'B2'], white: ['B3', 'C2', 'D3'], turn: 1 });
   // White to move: Black's C3 has one liberty left, C4
@@ -117,9 +129,25 @@ test('levels: more playouts and fewer slips as the elo rises', () => {
   }
   assert.equal(goParams(2400, 9).oversight, 0);
   assert.equal(goParams(2400, 9).temperature, 0);
-  // the floor's slips are partly careless (any stone), from L1 up they're all sensible
-  assert.ok(goParams(300, 9).care < 0.5 && goParams(325, 9).care < 1);
-  assert.equal(goParams(350, 9).care, 1);
+  // the floor's slips are careless (any stone); they grow sensible up to 410, then thin out
+  assert.equal(goParams(300, 9).care, 0);
+  assert.ok(goParams(350, 9).care > 0.3 && goParams(350, 9).care < 0.7 && goParams(350, 9).oversight === 1);
+  assert.equal(goParams(410, 9).care, 1);
+  for (let e = 300; e < 1500; e += 10) {
+    const [a, b] = [goParams(e, 9), goParams(e + 10, 9)];
+    assert.ok(b.care >= a.care && b.oversight <= a.oversight, `${e}`);
+  }
+  // the director's view: clearly ahead (250) at 85%, the window wide open (950) at 97.5%, hopeless (−1000) below about 2.3%
+  assert.equal(directorScore(0.5), 0);
+  assert.equal(directorScore(0.85), 250);
+  assert.equal(directorScore(0.975), 950);
+  assert.equal(directorScore(0.1), -directorScore(0.9));
+  assert.ok(directorScore(0.03) > -1000 && directorScore(0.02) < -1000 && directorScore(1) === 1500);
+  for (let w = 0; w < 1; w += 0.01) assert.ok(directorScore(w + 0.01) >= directorScore(w), `${w}`);
+  // the seat edge: White (komi) has it up to 1500, then it fades out by 1800
+  assert.equal(seatEdge(800), 30);
+  assert.equal(seatEdge(1650), 15);
+  assert.equal(seatEdge(2000), 0);
   // every board's budget grows with the elo, and the top is the size's own
   for (const n of [5, 7, 13, 19]) assert.ok(goParams(2400, n).playouts > goParams(1500, n).playouts && goParams(1500, n).playouts >= goParams(300, n).playouts, `${n}`);
 });
