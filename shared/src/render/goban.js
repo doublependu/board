@@ -16,7 +16,9 @@ import { createToonMaterial, createPieceMaterial } from './materials.js';
 import { dropClip } from '../anim/clips.js';
 import { Clip } from '../anim/timeline.js';
 
-export const GOBAN = { width: 9.4, margin: 0.85, wood: '#dcb36a', edge: '#a97a3c', thickness: 0.42 };
+// margin: from the outer lines to the board's edge, in cells. At 0.85 the coordinates (0.47 cells out) sat under the edge stones (0.48
+// cells round), and the far row's were hidden by the stones' height; at 1.15 they show beside them
+export const GOBAN = { width: 9.4, margin: 1.15, wood: '#dcb36a', edge: '#a97a3c', thickness: 0.42 };
 /** World units per cell for a board size (the tools' tap-target checks) */
 export const gobanCell = (n) => GOBAN.width / (n - 1 + GOBAN.margin * 2);
 
