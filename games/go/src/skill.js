@@ -12,9 +12,13 @@
 // scored by one search, from the side to move's view, (winrate − 0.5) × 2000), to a rating on the bot's own scale.
 import { clamp, MIN_ELO, MAX_ELO } from '@board/shared/bots/strength.js';
 
+// Measured (tools/calibrate.mjs, 9×9, 8 games each, every level and strategy against a bot of its own strength): L1 76.6, Novice
+// (330) 76.9, L2 70.7, Solid (720) 78.1, L3 65.0, L4 60.8, L5 50.2, L6 46.5, L7 28.9, L8 17.7, L9 6.1, L10 8.5, Learner (2300) 10.7.
+// Below about 800 the grade can't tell players apart (the board is chaos either way), so the flat bottom maps to the middle of it
+// and results place a player there.
 export const SKILL = {
   start: 450,
-  table: [[300, 300], [200, 600], [120, 1000], [70, 1500], [40, 2000], [25, 2400]],
+  table: [[77, 500], [74.4, 650], [65, 810], [60.8, 1040], [50.2, 1270], [46.5, 1500], [28.9, 1730], [17.7, 1960], [8.4, 2330]],
   // the director's thresholds are chess centipawns (clear advantage at 250, hopeless at -1000): a winrate of 0.61 and 0.08 here
   evalScale: 0.84
 };
@@ -27,6 +31,7 @@ export const hintPlayouts = (n) => topOf(n);
 /** The grade of a human move (the adaptive bot's): every move scored by one search while you think */
 export const gradePlayouts = (n) => Math.round(topOf(n) * 0.4);
 
+const CARELESS = 0.3; // the slips' care at elo 300
 /** The ladder on 9×9: [elo, playouts, temperature, oversight], at the fixed levels' elos (350 + (L − 1) × 230) */
 const LADDER = [
   [300, 6, 1, 1],
@@ -58,6 +63,8 @@ export function goParams(elo, n = 9) {
     playouts: Math.max(6, Math.round(p0 * Math.pow(p1 / p0, f) * scale)),
     temperature: Math.round((t0 + (t1 - t0) * f) * 1000) / 1000,
     oversight: Math.round((o0 + (o1 - o0) * f) * 1000) / 1000,
+    // the slips' care: below L1 some slips are careless (any stone), so the bottom of the scale is weaker than a Novice
+    care: e >= 350 ? 1 : Math.round((CARELESS + (1 - CARELESS) * ((e - 300) / 50)) * 1000) / 1000,
     timeMs: 2500 + 3000 * ((e - MIN_ELO) / (MAX_ELO - MIN_ELO))
   };
 }

@@ -173,13 +173,18 @@ function prove(m, s) {
   return best?.id ?? null;
 }
 
-/** A beginner's slip: a random sensible stone (not filling an own eye; a capture now and then; mostly not self-atari) */
-function slip(m, rng) {
+/**
+ * A beginner's slip: a random sensible stone (not filling an own eye; a capture now and then; mostly not self-atari). With `care` below
+ * 1 (the very bottom of the scale), some slips are any stone that doesn't fill an own eye: weaker than the Novice strategy, which
+ * always takes a free capture.
+ */
+function slip(m, rng, care = 1) {
   const st = m.state;
   const pos = fromState(st);
   const color = st.turn + 1;
   const stones = m.legal().filter((x) => x.at !== undefined && !x.mark && !isEye(pos, pos.index(x.at), color));
   if (!stones.length) return null;
+  if (rng() >= care) return stones[Math.floor(rng() * stones.length)].id;
   const caps = stones.filter((x) => x.captures?.length);
   if (caps.length && rng() < 0.5) return caps[Math.floor(rng() * caps.length)].id;
   for (let k = 0; k < 8; k++) {
@@ -200,7 +205,7 @@ export function createBrain() {
       if (m.over) return { id: null, score: 0, elo: p.elo };
       if (st.phase === 'mark') return { id: markMove(m, Math.min(hintPlayouts(st.n), Math.max(800, p.playouts)), seed), score: 0, elo: p.elo };
       if (p.oversight > 0 && rng() < p.oversight) {
-        const id = slip(m, rng);
+        const id = slip(m, rng, p.care ?? 1);
         if (id) return { id, score: 0, elo: p.elo, oversight: true, playouts: 0 };
       }
       const s = searchOf(m, p.playouts, seed, { timeMs: SAFETY ? p.timeMs : Infinity, c: p.c, rave: p.rave });

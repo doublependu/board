@@ -117,6 +117,11 @@ test('levels: more playouts and fewer slips as the elo rises', () => {
   }
   assert.equal(goParams(2400, 9).oversight, 0);
   assert.equal(goParams(2400, 9).temperature, 0);
+  // the floor's slips are partly careless (any stone), from L1 up they're all sensible
+  assert.ok(goParams(300, 9).care < 0.5 && goParams(325, 9).care < 1);
+  assert.equal(goParams(350, 9).care, 1);
+  // every board's budget grows with the elo, and the top is the size's own
+  for (const n of [5, 7, 13, 19]) assert.ok(goParams(2400, n).playouts > goParams(1500, n).playouts && goParams(1500, n).playouts >= goParams(300, n).playouts, `${n}`);
 });
 
 test('the end: after a pass on a settled board the winning bot passes; early on it never does', () => {

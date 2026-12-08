@@ -21,7 +21,8 @@ const OPTIONS = { size: sizeArg >= 0 ? Number(process.argv[sizeArg + 1]) : 9 };
 const GRADE = 20000;
 const levelElo = (L) => Math.min(2400, 350 + (L - 1) * 230);
 // the strategies' strength on the bot's scale, measured with --vs (the elo each scores about 50% against)
-const STRATEGY_ELO = { novice: 400, solid: 900, learner: 2000 };
+// (Novice 58% at 300 and 46% at 325; Solid 54% at 580 and 700, 25% at 810; Learner 96% at 2190, 33% at 2400: 24–48 games each)
+const STRATEGY_ELO = { novice: 330, solid: 720, learner: 2300 };
 
 function mulberry32(a) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
