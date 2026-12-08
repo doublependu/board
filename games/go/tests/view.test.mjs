@@ -73,18 +73,15 @@ test('a captured chain crumbles purely in time; backward puts it back', () => {
   assert.deepEqual(view.checkScene(new Match(rules, { options: { size: 9 }, moves }).state, {}), []);
 });
 
-test('a pass, the marking and Done are still clips (the controller plays every move)', () => {
+test('a pass, the marking and Done have nothing to animate (the controller plays an empty clip for them)', () => {
   const view = new GoView(fakeStage());
   const m = new Match(rules, { options: { size: 5, mode: 'go' }, moves: ['C3', 'B2'] });
   view.reset(m.state);
-  for (const id of ['pass', 'pass']) {
-    const clip = view.forward(m.play(id), {});
-    assert.equal(clip.duration, 0);
-  }
+  for (const id of ['pass', 'pass']) assert.equal(view.forward(m.play(id), {}), null);
   assert.equal(m.state.phase, 'mark');
   const mark = m.legal().find((x) => x.mark);
-  assert.equal(view.forward(m.play(mark.id), {}).duration, 0);
-  assert.equal(view.forward(m.play('done'), {}).duration, 0);
+  assert.equal(view.forward(m.play(mark.id), {}), null);
+  assert.equal(view.forward(m.play('done'), {}), null);
   assert.equal(view.forward(m.play('done'), { silent: true }), null);
   assert.ok(m.over);
 });

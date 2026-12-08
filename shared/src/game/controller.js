@@ -13,6 +13,7 @@ import { clamp, MAX_ELO } from '../bots/strength.js';
 import { globalUniforms } from '../render/materials.js';
 import { randomSeed } from '../rng.js';
 import { hintText } from '../bots/hint.js';
+import { Clip } from '../anim/timeline.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const levelElo = (L) => clamp(350 + (L - 1) * 230, 300, MAX_ELO);
@@ -319,7 +320,8 @@ export class Controller {
   // ------------------------------------------------------------------ animation, plates, highlights
 
   animate(rec, { speed = this.animSpeed, quick = false } = {}) {
-    const clip = this.view.forward(rec, { audio: this.audio, key: `${this.match.seed}:${rec.ply}` });
+    // a move with nothing to show (a pass, a toggle in Go's count) may have no clip: an empty one keeps the flow the same
+    const clip = this.view.forward(rec, { audio: this.audio, key: `${this.match.seed}:${rec.ply}` }) ?? new Clip({ name: 'still', duration: 0, apply: () => {} });
     const handle = this.stage.animator.play(clip, { speed: quick ? speed * 2.5 : speed });
     handle.done.then(() => { if (!this.stage.animator.active) this.view.settle(this.match.state); });
     handle.blocking.then(() => this.updateHighlights());

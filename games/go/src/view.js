@@ -81,9 +81,6 @@ class Territory {
   }
 }
 
-/** A move with nothing to animate (a pass, the marking): the controller always plays a clip */
-const still = (name) => new Clip({ name, duration: 0, apply: () => {} });
-
 export class GoView extends GobanView {
   constructor(stage) {
     super(stage, { n: 9 });
@@ -144,7 +141,7 @@ export class GoView extends GobanView {
   }
 
   clipFor(rec, { audio, key } = {}) {
-    if (rec.at === undefined || rec.mark) return still(rec.pass ? 'pass' : 'mark');
+    if (rec.at === undefined || rec.mark) return null; // a pass, the marking: nothing to animate
     const drop = this.dropClip(rec.at, rec.color - 1, { audio });
     if (!rec.captured.length) return drop;
     const colour = 2 - rec.color;
