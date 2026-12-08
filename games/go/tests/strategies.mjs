@@ -210,6 +210,18 @@ export async function learnerUI(game, s, rng, lib, human) {
   return id;
 }
 
+/**
+ * The lessons walker's move (shared/tools/play/lessons.mjs): while a lesson waits, the glowing points are the moves it accepts
+ * (tests/lessons.test.mjs checks it); with nothing glowing, it waits for Pass, or Done in the count, pressed through its button.
+ */
+export async function lessonMove(game) {
+  const legal = await game.page.evaluate(() => window.__game.legal());
+  const glow = new Set((await game.page.evaluate(() => window.__game.lesson()?.glow)) ?? []);
+  const lit = legal.find((m) => m.at !== undefined && glow.has(m.at));
+  if (lit) return lit.id;
+  return (legal.find((m) => m.id === 'done') ?? legal.find((m) => m.id === 'pass') ?? legal[0]).id;
+}
+
 /** Strategies that act on the page themselves (the rest are pure, and the runner plays their move) */
 export const UI = { clicker, learner: learnerUI };
 
