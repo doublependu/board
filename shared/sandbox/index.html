@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Board sandbox</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1530; font: 14px system-ui, sans-serif; color: #f5ecdf; }
+      #app, #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+      #ui { position: absolute; inset: 0; pointer-events: none; }
+      #panel { position: absolute; left: 8px; top: 8px; width: 230px; max-height: calc(100% - 16px); overflow: auto; pointer-events: auto;
+        background: rgba(20, 14, 36, .86); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; padding: 10px; display: grid; gap: 6px; }
+      #panel h1 { font-size: 15px; margin: 0 0 4px; }
+      #panel label { display: grid; gap: 2px; font-size: 12px; color: #cbbfd8; }
+      #panel select, #panel button { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: #2a2240; color: inherit; }
+      #panel button { cursor: pointer; }
+      #panel button:hover { background: #3a3058; }
+      #panel .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      #log { font: 11px ui-monospace, monospace; color: #b9aecb; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="app"><canvas id="gl"></canvas><div id="ui"></div></div>
+    <script>window.__t0 = performance.now();</script>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

@@ -147,3 +147,9 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Board games: the play harness's videos and screenshots, Wrangler's state, test output, the single-file build's scratch folder
+recordings/
+.wrangler/
+test-results/
+dist-single/

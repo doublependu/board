@@ -1,0 +1,20 @@
+{
+  "name": "@board/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "description": "What the five board games share: the stage and island, boards, pieces, clips, destruction and rewind, the shell, saves and quality levels, the bot kit and director, the room table, the lessons and the checks",
+  "exports": {
+    "./vite.js": "./vite.js",
+    "./tools/*": "./tools/*",
+    "./assets/*": "./assets/*",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@dgreenheck/three-pinata": "2.0.1",
+    "@dimforge/rapier3d": "0.21.0",
+    "@p3p2/client": "0.2.0",
+    "three": "0.187.0"
+  }
+}
