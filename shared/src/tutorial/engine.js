@@ -53,6 +53,8 @@ export class Lesson {
       id: L.id,
       get step() { return L.step; },
       get glow() { return L.glowPoints; },
+      /** the moves an ask is waiting for (null: any move, or not waiting) */
+      get moves() { return L.waiting ? L.allowed : null; },
       get arrows() { return L.arrows; },
       get done() { return L.done; },
       gate: (move) => L.gate(move),

@@ -297,7 +297,8 @@ See `net/table.js` for the rest (seats, the line, winner stays, offers, resends,
 
 `window.__game`: `state()`, `legal()`, `screenOf(point)`, `pxPerUnit()`, `idle()`, `checkScene()`, `coach()`, `lesson()`,
 `lessons()`, `tti()`, `renderInfo()`, `frameStats()`, `setTier(name)`, `overlay()`, `events()`. The play harness
-(`shared/tools/play/`) drives games through these and real pointer events.
+(`shared/tools/play/`) drives games through these and real pointer events. `lesson()` is `{ id, step, glow, moves, done }`: `moves`
+the ids an `L.ask` waits for (null for any move, or when it isn't waiting), which the lessons walker tries first.
 
 ## The sandbox
 

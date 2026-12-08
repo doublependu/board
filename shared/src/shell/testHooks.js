@@ -34,7 +34,7 @@ export function installTestHooks({ stage, ctrl, ui, info, settings, lessons, def
     holdClock: (t) => { stage.clock = t; stage.requestRender(); },
     trees: () => !!stage.env.bakedTrees,
     coach: () => document.getElementById('coach')?.getBoundingClientRect().toJSON() ?? null,
-    lesson: () => ctrl.lesson ? { id: ctrl.lesson.id, step: ctrl.lesson.step, glow: ctrl.lesson.glow, done: ctrl.lesson.done } : null,
+    lesson: () => ctrl.lesson ? { id: ctrl.lesson.id, step: ctrl.lesson.step, glow: ctrl.lesson.glow, moves: ctrl.lesson.moves, done: ctrl.lesson.done } : null,
     lessons: async () => (await lessons()).list(),
     idle: () => new Promise((resolve) => {
       const check = () => {

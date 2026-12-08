@@ -1,7 +1,8 @@
 // npm run lessons: every lesson finished through the interface, as a player would (card's, for boards): 🎓 Learn, a lesson's button,
 // Pip's buttons pressed, quizzes answered (each answer in turn until the right one), Pip's small button opened when it hides, and the
 // moves the lesson asks for made on the board. Which move: the game's own walker (tests/strategies.mjs: lessonMove(game, s, lib,
-// human) → id) if it has one, else the legal moves touching the glowing points first, each tried until the lesson takes one.
+// human) → id) if it has one, else the moves the lesson's ask names (__game.lesson().moves: a pass or Done too), then the legal moves
+// touching the glowing points, each tried until the lesson takes one.
 // Fails on a page error, a lesson that hits a snag, or one that doesn't finish in 3 minutes. LESSONS=id,id to pick; LESSONS_FILE=path
 // walks a lessons module served in place of the built one.
 import { readFileSync } from 'node:fs';
@@ -37,12 +38,17 @@ async function openLearn() {
   await game.page.locator('.overlay[data-name="learn"]').waitFor({ timeout: 10000 });
 }
 
-/** The candidates for the move a lesson waits for: the game's walker's, or the legal moves through the glowing points first */
+/**
+ * The candidates for the move a lesson waits for: the game's walker's; else the moves the lesson asks for (a pass or Done too), then
+ * the legal moves through the glowing points first
+ */
 async function candidates(s) {
   if (mod.lessonMove) return [await mod.lessonMove(game, s, lib, human)];
   const legal = await game.page.evaluate(() => window.__game.legal());
-  const glow = new Set((await game.page.evaluate(() => window.__game.lesson()?.glow)) ?? []);
-  const touch = (m) => (m.path ?? [m.at]).filter((p) => glow.has(p)).length;
+  const lesson = await game.page.evaluate(() => window.__game.lesson());
+  const asked = new Set(lesson?.moves ?? []);
+  const glow = new Set(lesson?.glow ?? []);
+  const touch = (m) => (asked.has(m.id) ? 100 : 0) + (m.path ?? [m.at]).filter((p) => glow.has(p)).length;
   return legal.sort((a, b) => touch(b) - touch(a)).map((m) => m.id);
 }
 
