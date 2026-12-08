@@ -90,8 +90,9 @@ export async function boot({ def, createView, createBot, env = {}, room = null, 
     ui.on('hint', () => ctrl.hint());
     ui.on('resetView', () => { stage.rig.resetView(); stage.rig.refit(); });
     ui.on('resign', async () => { if (await ui.confirm('Resign this game?', 'Resign')) ctrl.resign(); });
-    ui.on('rematch', () => (ctrl.mode === 'local' ? ctrl.newGame({ mode: 'local' }) : ctrl.newGame({ mode: 'bot', side: ctrl.humanSide, level: ctrl.practiceLevel })));
-    ui.on('switchSides', () => ctrl.newGame({ mode: 'bot', side: ctrl.humanSide ^ 1 }));
+    ui.on('rematch', () => (ctrl.mode === 'local' ? ctrl.newGame({ mode: 'local' }) : ctrl.newGame({ mode: 'bot', side: ctrl.humanSide, level: ctrl.practiceLevel, variant: ctrl.variant })));
+    ui.on('switchSides', () => ctrl.newGame({ mode: 'bot', side: ctrl.humanSide ^ 1, variant: ctrl.variant }));
+    ui.on('menuItem', (id) => { audio.ensure(); def.menuItems?.find((it) => it.id === id)?.run(ctrl, ui); });
     ui.on('menu', () => { ctrl.resume(); ctrl.token++; ctrl.bot.cancel(); tutorial?.stop(); ui.closeAll(); showTitle(); });
     ui.on('settings', () => openSettings());
     ui.on('stats', () => ui.showStats(saves.loadStats(), ctrl.player.games ? ctrl.player.rating : null));

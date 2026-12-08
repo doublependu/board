@@ -122,7 +122,8 @@ class PlaceInput {
     if (!c.canInteract || point === null || point === undefined) return;
     const move = this.at(point);
     if (!move) { this.reject(c.def.whyNot?.(c.match, point, this.moves()) ?? null); return; }
-    if (!this.confirmMode(pointerType) || this.ghost === point) { this.commit(move); return; }
+    // an `instant` move (Go's marking of dead stones: a tap toggles a group) needs no ghost first
+    if (!this.confirmMode(pointerType) || this.ghost === point || move.instant) { this.commit(move); return; }
     this.ghost = point;
     c.view.ghost?.(point, c.match.turn);
     c.audio.click();
@@ -282,7 +283,7 @@ export function attachInput(canvas, stage, ctrl, ui) {
     if (g.kind === 'loupe') {
       loupe.hide();
       // the loupe chose the point; a second tap (or the same press again) places it
-      if (input.ghost === g.point) input.tap(g.point, { pointerType: 'touch' });
+      if (input.ghost === g.point || input.at?.(g.point)?.instant) input.tap(g.point, { pointerType: 'touch' });
       else if (input.at?.(g.point)) { input.ghost = g.point; view.ghost?.(g.point, ctrl.match.turn); ctrl.updateHighlights(); }
       else { input.clear(); input.reject(ctrl.def.whyNot?.(ctrl.match, g.point, input.moves()) ?? null); }
       return;

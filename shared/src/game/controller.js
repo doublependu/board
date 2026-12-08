@@ -104,8 +104,11 @@ export class Controller {
    * A new game. mode: 'bot' | 'local' | 'lesson'; side: your side against the bot (0, 1 or 'random').
    * options: the match options (the settings' rules, or a lesson's setup).
    */
-  newGame({ mode = 'bot', side = 0, options = null, seed = randomSeed(), level = null, seats = null } = {}) {
+  newGame({ mode = 'bot', side = 0, options = null, seed = randomSeed(), level = null, seats = null, variant = null } = {}) {
     if (this.room) return;
+    // a variant (a game's own menu entry, e.g. Go's Capture Go): its options, kept for the rematch
+    this.variant = variant;
+    options ??= variant?.options ?? null;
     this.token++;
     this.bot.cancel();
     this.stage.animator.finishAll();
@@ -453,7 +456,8 @@ export class Controller {
     const who = r.winner === null ? '' : this.mode === 'bot' ? (r.winner === this.humanSide ? 'You won, ' : 'The bot won, ') : `${d.sideNames[r.winner]} won, `;
     this.ui.showGameOver({
       title, reason: `${who}${reason}`.replace(/^./, (c) => c.toUpperCase()), win: score === 1 || this.mode !== 'bot', mode: this.mode,
-      glyph: r.winner === null ? '½' : d.sideIcons?.[r.winner] ?? '', rating, why: this.mode === 'bot' && score !== 1 ? this.turningPoint() : null
+      glyph: r.winner === null ? '½' : d.sideIcons?.[r.winner] ?? '', rating, why: this.mode === 'bot' && score !== 1 ? this.turningPoint() : null,
+      extra: d.resultExtra?.(this, { score }) ?? null
     });
   }
 

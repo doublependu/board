@@ -93,6 +93,10 @@ export const def = {
   roomActions(ctrl) → [{ label, run }],   // extra buttons in the room menu
   draws: false,                           // no draw offers in rooms
   ops: { type: (table, op, pid) → bool }, // room ops of the game's own (see Room)
+  menuItems: [{ id, label, run(ctrl, ui) }],   // the title menu's own entries, under Play vs bot (Go's Capture Go). run may open
+                                          // ui.showSidePicker({ title, lead, onSide(side) }) and start ctrl.newGame({ variant })
+  resultExtra(ctrl, { score }) → { text, actions: [{ id, label, run, primary }] } | null,   // a line and buttons on the result card
+                                          // (Go's handicap offer after two lost games in a row)
 };
 export default def;
 ```
@@ -246,6 +250,10 @@ Levels 1–10 map to `levelElo(L) = 350 + (L − 1) × 230`.
 `'path'`: tap a piece, then a target (or drag); a multi-step move is tapped step by step or by its last point. `'place'`: a ghost on
 first tap (touch), a place on the second; a mouse places at once; a loupe on big boards on phones. A game with its own way passes
 `interaction: (ctrl) => ({ tap(point), highlights() → {…}, refresh(), clear(), reject(why), movable?(point), dragStart?, drop? })`.
+A placed move with `instant: true` (Go's marking of dead stones) is made on the first tap, touch or not, with no ghost first.
+
+`ctrl.newGame({ mode, side, options, level, variant })`: a `variant` ({ name, options }) is a game's own kind of game (a menu item's,
+a result card's): its options are used when `options` isn't given, and the result card's Rematch and Switch sides keep it.
 
 ## Lessons (`tutorial/engine.js`)
 
