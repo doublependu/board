@@ -1,9 +1,12 @@
 // How strong the Go bot plays at each level, and how it rates a player from the moves they make.
 //
-// The bot is Monte Carlo tree search (shared/src/bots/mcts.js with bot/engine.js's playouts). Its strength is its playout budget,
-// which grows by the same factor from level to level, and below about 1100 a beginner's slips: a random sensible move now and then,
-// and a choice spread over the moves the search liked (a softmax over visits). The budget is per board size, so a move costs about
-// the same time on every board (a 19×19 playout is about seven times a 9×9 one); effort is counted in playouts, never milliseconds.
+// The bot is Monte Carlo tree search (shared/src/bots/mcts.js with bot/engine.js's playouts). Its strength is its playout budget and,
+// at the bottom, a beginner's slips: a random sensible move now and then (oversight), and a choice spread over the moves the search
+// liked (temperature: a softmax over visits). The levels come from a ladder of measured anchors (LADDER, at the levels' elos), the
+// playouts log-interpolated between them, so the adaptive bot's in-between elos are in between too. On 9×9 a doubling of playouts
+// wins about 55–67% (tools/tune.mjs), so a level is about ×2.6 playouts, with the slips widening the steps below 1500. The budget
+// is per board size, scaled from 9×9's by the top level's (a 19×19 playout costs about four 9×9 ones), so a move costs about the same
+// time on every board; effort is counted in playouts, never milliseconds.
 //
 // The table (filled in by tools/calibrate.mjs): a player's average loss per move, in winrate × 2000 (the brain's 'grade': every move
 // scored by one search, from the side to move's view, (winrate − 0.5) × 2000), to a rating on the bot's own scale.
@@ -24,20 +27,37 @@ export const hintPlayouts = (n) => topOf(n);
 /** The grade of a human move (the adaptive bot's): every move scored by one search while you think */
 export const gradePlayouts = (n) => Math.round(topOf(n) * 0.4);
 
+/** The ladder on 9×9: [elo, playouts, temperature, oversight], at the fixed levels' elos (350 + (L − 1) × 230) */
+const LADDER = [
+  [300, 6, 1, 1],
+  [350, 6, 1, 0.9],
+  [580, 8, 0.9, 0.7],
+  [810, 10, 0.7, 0.5],
+  [1040, 18, 0.45, 0.3],
+  [1270, 30, 0.3, 0.16],
+  [1500, 55, 0.14, 0.07],
+  [1730, 110, 0.06, 0.03],
+  [1960, 300, 0, 0.01],
+  [2190, 1800, 0, 0],
+  [2400, 9000, 0, 0]
+];
+
 /**
  * The search and the slips for an elo: { elo, playouts, temperature (softmax over visits; 0 the most visited), oversight (a random
  * sensible move's chance), timeMs (the browser's safety net only) }
  */
 export function goParams(elo, n = 9) {
   const e = clamp(elo, MIN_ELO, MAX_ELO);
-  const u = (e - MIN_ELO) / (MAX_ELO - MIN_ELO);
-  const top = topOf(n);
-  const bottom = 6;
+  let k = 1;
+  while (k < LADDER.length - 1 && LADDER[k][0] < e) k++;
+  const [e0, p0, t0, o0] = LADDER[k - 1], [e1, p1, t1, o1] = LADDER[k];
+  const f = (e - e0) / (e1 - e0);
+  const scale = topOf(n) / TOP[9];
   return {
     elo: e,
-    playouts: Math.max(bottom, Math.round(bottom * Math.pow(top / bottom, u))),
-    temperature: e >= 1500 ? 0 : 0.9 * Math.pow((1500 - e) / 1200, 1.2),
-    oversight: e >= 1100 ? 0 : 0.55 * Math.pow((1100 - e) / 800, 1.3),
-    timeMs: 2500 + 3000 * u
+    playouts: Math.max(6, Math.round(p0 * Math.pow(p1 / p0, f) * scale)),
+    temperature: Math.round((t0 + (t1 - t0) * f) * 1000) / 1000,
+    oversight: Math.round((o0 + (o1 - o0) * f) * 1000) / 1000,
+    timeMs: 2500 + 3000 * ((e - MIN_ELO) / (MAX_ELO - MIN_ELO))
   };
 }
