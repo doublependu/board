@@ -125,6 +125,109 @@ const bFull = {
   }
 };
 
+// ---------------------------------------------------------------- Beginner
+
+const gThrees = {
+  id: 'g-threes', title: 'Open twos and threes',
+  run: async (L) => {
+    await pos(L, ['H8', 'J8'], ['F10', 'L6']);
+    mark(L, ['H8', 'J8']);
+    await L.say(['Lines grow one stone at a time. Two stones side by side with room at both ends are an <b>open two</b>.', 'Add one more and it’s an <b>open three</b>.']);
+    mark(L, ['G8', 'K8']);
+    await L.ask({ moves: ['G8', 'K8'], say: 'Make an open three: three in a row with both ends free.', wrong: 'Add a stone right next to your two, in row 8.' });
+    L.unmark();
+    await L.say(['That’s an open three. Next move it could become an <b>open four</b>, with two ends to win at, and nobody can block two ends at once.', 'That’s why an open three is a threat.']);
+    await pos(L, ['G8', 'H8', 'J8'], ['F8', 'L6']);
+    mark(L, ['F8']);
+    await L.say('Here White has blocked one end at F8. This three is <b>closed</b>: it can only become a four with one open end, and a four with one end is easy to block.');
+    L.unmark();
+    await L.quiz('Black has G8, H8, J8 and White has a stone at F8. Is Black’s three open or closed?', ['Open', 'Closed'], 1,
+      ['White’s stone at F8 closes that end, so the three is closed.']);
+  }
+};
+
+const gBlock3 = {
+  id: 'g-block3', title: 'Block an open three at once',
+  run: async (L) => {
+    await pos(L, ['H8', 'G10'], ['G9', 'H9', 'J9', 'M3']);
+    mark(L, ['G9', 'H9', 'J9']);
+    await L.say('White has an <b>open three</b>: G9, H9, J9, with both ends free. Block it now, right at one end.');
+    mark(L, ['F9', 'K9']);
+    const rec = await L.ask({ moves: ['F9', 'K9'], say: 'Block White’s open three at one end.', wrong: 'Block right at an end: one of the glowing points.' });
+    L.unmark();
+    const [four, block] = rec.id === 'F9' ? ['K9', 'L9'] : ['F9', 'E9'];
+    await L.bot(four);
+    mark(L, [block]);
+    await L.say('White made a four anyway, but it has only one free end now.');
+    await L.ask({ moves: [block], say: 'Block the four.', wrong: 'Block the free end of the four.' });
+    L.unmark();
+    await L.say('Safe. Now see what happens when the open three is left alone.');
+    await pos(L, ['H8', 'G10'], ['G9', 'H9', 'J9', 'M3']);
+    await L.bot('M12');
+    await L.bot('K9');
+    mark(L, ['F9', 'L9']);
+    await L.say('Black played somewhere else, and White made an <b>open four</b>: two ends, F9 and L9. Black can block only one.');
+    await L.bot('F9');
+    await L.bot('L9');
+    L.unmark();
+    await L.say('White made five. An open three must be answered at once, before it becomes an open four.');
+  }
+};
+
+const gFour = {
+  id: 'g-four', title: 'A four must be answered',
+  run: async (L) => {
+    await pos(L, ['G8', 'H8', 'J8', 'H6'], ['F8', 'G6', 'K10']);
+    mark(L, ['G8', 'H8', 'J8']);
+    await L.say('Your three is closed at F8. It can still become a <b>four</b>, and a four is a threat White must answer at once.');
+    mark(L, ['K8']);
+    await L.ask({ moves: ['K8'], say: 'Make a four.', wrong: 'Extend your three to four: the glowing point.' });
+    L.unmark();
+    await L.bot('L8');
+    await L.say(['White had to block at L8. Whatever White wanted to do, it had to wait.', 'Making threats that must be answered is how you take control of the game.']);
+    await pos(L, ['D10', 'H8', 'J9', 'G7'], ['E10', 'F10', 'G10', 'K11'], { turn: 1 });
+    await L.bot('H10');
+    mark(L, ['E10', 'F10', 'G10', 'H10']);
+    await L.say('Now White made a four, E10 to H10. Its other end is blocked by your stone at D10.');
+    mark(L, ['J10']);
+    await L.ask({ moves: ['J10'], say: 'Answer the four.', wrong: 'White makes five at J10 next: block it.' });
+    L.unmark();
+  }
+};
+
+const gDirections = {
+  id: 'g-directions', title: 'Build in more than one direction',
+  run: async (L) => {
+    await pos(L, ['G7', 'J7', 'H9'], ['G9', 'J9', 'K6']);
+    await L.say(['A stone works along four lines at once: across, up and down, and two diagonals.', 'The best stones join your others along several lines.']);
+    mark(L, ['H8'], ['G7', 'H8'], ['J7', 'H8'], ['H9', 'H8']);
+    await L.say('H8 touches all three of your stones: diagonally to G7, diagonally to J7, and straight to H9.');
+    await L.ask({ moves: ['H8'], say: 'Place the stone that joins all three.', wrong: 'The glowing point joins your three stones.' });
+    L.unmark();
+    await L.bot('H7');
+    await L.say('Now you have twos in three directions. Each could grow into a three, and White can’t stop them all.');
+    await L.quiz('Which stone is usually stronger?', ['One far from my other stones', 'One that joins my stones in several directions'], 1,
+      ['A lonely stone makes one line at best. Stones that work together make threats faster.']);
+  }
+};
+
+const gCentre = {
+  id: 'g-centre', title: 'The centre',
+  run: async (L) => {
+    await pos(L, [], []);
+    await L.say(['A stone in the middle can make five along any of its four lines, in many places.', 'A stone near the edge runs out of room: lines toward the edge stop there.']);
+    const centre = ['G7', 'H7', 'J7', 'G8', 'H8', 'J8', 'G9', 'H9', 'J9'];
+    mark(L, centre);
+    const rec = await L.ask({ moves: centre, say: 'Start in the centre: any glowing point.', wrong: 'Stay in the middle of the board: one of the glowing points.' });
+    L.unmark();
+    await L.bot(free(L, rec.id === 'H8' ? 'J9' : 'H8', 'G9'));
+    await L.say('White answers close by: the fight is in the middle, where both sides have room.');
+    await L.quiz('Which has more room to make five: a stone in a corner or one in the centre?', ['In a corner', 'In the centre'], 1,
+      ['A corner stone can only go two ways along each line, and soon hits the edge. The centre has room everywhere.']);
+  }
+};
+
 export const TRACKS = [
-  { id: 'basics', title: 'Basic moves', practice: 2, lessons: [bPlacing, bFive, bBlocking, bFull] }
+  { id: 'basics', title: 'Basic moves', practice: 2, lessons: [bPlacing, bFive, bBlocking, bFull] },
+  { id: 'beginner', title: 'Beginner', practice: 4, lessons: [gThrees, gBlock3, gFour, gDirections, gCentre] }
 ];
