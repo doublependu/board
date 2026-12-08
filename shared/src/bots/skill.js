@@ -73,8 +73,15 @@ export function pastLoss(history = [], games = 5) {
  *   step; default 2.5. A game whose grading can't tell strong players from middling ones (in Connect 5 a hint-following player
  *   and a one-ply one lose about as much a move by a shallow grader) climbs on results alone, and needs a higher cap to reach a
  *   strong player's level within a few games: def.skill.streakCap.
+ * @param reach the highest rating the game's grading can tell apart (def.skill.reach; default no limit). Above it the moves' loss
+ *   says nothing (Connect 5's shallow grader rates any strong player about 1000), so a rating there moves on results alone, and
+ *   the moves never claim more than the reach.
+ * @param k the smallest step (Elo's K) once the first games are past (def.skill.k; default 64). A game whose grading can't place a
+ *   strong player climbs on results alone, and a loss now and then resets the streak's speed-up: a bigger step lets it get there.
+ * @param skill the game's def.skill, which gives table, streakCap, reach and k when they aren't passed on their own
  */
-export function updateAfterGame(model, { aiElo, score, acpl = null, samples = 0, accuracy = null, table = null, streakCap = 2.5 }) {
+export function updateAfterGame(model, { aiElo, score, acpl = null, samples = 0, accuracy = null, skill = null, table = skill?.table ?? null,
+  streakCap = skill?.streakCap ?? 2.5, reach = skill?.reach ?? Infinity, k = skill?.k ?? 64 }) {
   const m = normalizeModel(model);
   // Streaks of the same result mean the estimate is off: move faster.
   let streak = 1;
@@ -83,15 +90,16 @@ export function updateAfterGame(model, { aiElo, score, acpl = null, samples = 0,
   const last = [...m.history.slice(-4).map((h) => h.score), score];
   const recent = last.reduce((a, b) => a + b, 0) / last.length;
   const oneSided = last.length >= 5 && (recent >= 0.7 || recent <= 0.3) ? 1.6 : 1;
-  const K = Math.max(64, 180 / (1 + m.games * 0.5)) * Math.min(streakCap ?? 2.5, (1 + 0.4 * (streak - 1)) * oneSided);
+  const K = Math.max(k ?? 64, 180 / (1 + m.games * 0.5)) * Math.min(streakCap ?? 2.5, (1 + 0.4 * (streak - 1)) * oneSided);
   let r = m.rating + K * (score - expectedScore(m.rating, aiElo));
   // the moves themselves: the rating the average loss of this and the last few games implies, trusted more in the first games and
   // the more moves there were; later the results lead
-  if (acpl != null && samples >= 8) {
+  // (only within the game's reach: above it, results alone)
+  if (acpl != null && samples >= 8 && m.rating < reach) {
     const past = pastLoss(m.history);
     const n = past.n + samples;
     const w = ((m.games < 5 ? 0.6 : 0.05) * n) / (n + 24);
-    r = r * (1 - w) + acplToElo((past.sum + acpl * samples) / n, table) * w;
+    r = r * (1 - w) + Math.min(reach, acplToElo((past.sum + acpl * samples) / n, table)) * w;
   }
   // whatever the moves said, a win never lowers the rating and a loss never raises it (the result card shows both)
   if (score === 1) r = Math.max(r, m.rating);

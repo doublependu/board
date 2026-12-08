@@ -93,7 +93,7 @@ function runStrategy({ name, games, seed, options }) {
     const side = g % 2;
     const r = playGame({ strategy, brain, model, side, seed: (seed + g * 7919) >>> 0, options });
     const before = model.rating;
-    model = updateAfterGame(model, { aiElo: r.aiElo, score: r.score, acpl: r.acpl, samples: r.samples, accuracy: r.accuracy, table: SKILL.table, streakCap: SKILL.streakCap });
+    model = updateAfterGame(model, { aiElo: r.aiElo, score: r.score, acpl: r.acpl, samples: r.samples, accuracy: r.accuracy, skill: SKILL });
     const row = { game: g + 1, side, ...r, acpl: r.acpl == null ? null : Math.round(r.acpl), accuracy: r.accuracy == null ? null : Math.round(r.accuracy), ratingBefore: before, ratingAfter: model.rating };
     out.push(row);
     parentPort?.postMessage({ progress: { name, ...row } });

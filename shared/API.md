@@ -200,7 +200,11 @@ bot's strength move by move; `skill.js` keeps the player's model between games. 
 ```js
 skill: { start: 600,                                   // a new player's rating
          table: [[75, 300], [47, 870], [3.8, 2100]],   // average loss per move → rating on this bot's scale, loss falling
-         streakCap: 2.5 }                              // optional: how far a winning (or losing) streak speeds the rating up
+         reach: 1100,                                  // optional: above it the grade can't tell players apart; results alone
+         streakCap: 2.5,                               // optional: how far a winning (or losing) streak speeds the rating up
+         k: 64,                                        // optional: the smallest rating step after the first games (Elo's K)
+         evalScale: 1 }                                // optional: evaluation units per chess centipawn, for the director's
+                                                       //   thresholds (comeback window, resigning)
 ```
 
 `streakCap` (default 2.5) is for a game whose grading can't tell a strong player from a middling one (Connect 5: a shallow grader

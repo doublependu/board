@@ -32,6 +32,10 @@ export class Director {
   /** skill: the game's def.skill ({ table }: its loss-to-rating table); past: the last games' graded moves (skill.js pastLoss) */
   constructor(baseElo, gamesPlayed = 0, skill = null, past = null) {
     this.table = skill?.table ?? null;
+    this.reach = skill?.reach ?? Infinity; // above it the moves' loss can't tell players apart (skill.js updateAfterGame)
+    // the game's evaluation units per chess centipawn, for the thresholds below (def.skill.evalScale: Connect 5's open three is ~300,
+    // a routine threat, not the clear advantage 300 cp is in chess)
+    this.scale = skill?.evalScale ?? 1;
     this.past = { sum: past?.sum ?? 0, n: past?.n ?? 0 };
     this.start = baseElo; // the game's starting estimate, which the in-game recalibration moves away from
     this.base = baseElo;
@@ -45,6 +49,7 @@ export class Director {
 
   /** Called before each AI move with the latest evaluation from the AI's perspective (cp). */
   moveElo(evalForAI) {
+    evalForAI /= this.scale;
     let target = this.base;
     if (evalForAI > 250) {
       // AI is clearly ahead: open a comeback window, gradually. Once the game is truly decided
@@ -82,9 +87,9 @@ export class Director {
     this.losses.push(clamp(loss, 0, 600));
     const trust = this.gamesPlayed < 5 ? 1 : lopsided ? 0.5 : 0;
     const n = this.losses.length;
-    if (trust && n >= 8 && n % 2 === 0) {
+    if (trust && n >= 8 && n % 2 === 0 && this.start < this.reach) {
       const all = (this.past.sum + this.losses.reduce((a, b) => a + b, 0)) / (this.past.n + n);
-      const perf = acplToElo(all, this.table) + TARGET_OFFSET;
+      const perf = Math.min(this.reach, acplToElo(all, this.table)) + TARGET_OFFSET;
       this.base = clamp(this.start + ((perf - this.start) * trust * n) / (n + 16), MIN_ELO, MAX_ELO);
     }
   }
@@ -104,6 +109,7 @@ export class Director {
    * and above: games between beginners swing wildly, so a weak AI plays on.
    */
   shouldResign(evalForAI) {
+    evalForAI /= this.scale;
     this.losingStreak = evalForAI <= -1000 ? this.losingStreak + 1 : 0;
     return this.base >= 1200 && this.losingStreak >= 4;
   }

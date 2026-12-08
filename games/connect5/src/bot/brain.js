@@ -9,7 +9,7 @@
 //
 // The requests are the shared brain's (shared/src/bots/brain.js): choose, analyze, hint and grade, each { options, seed, moves, … }.
 import { AlphaBeta, clampScore, MATE } from '@board/shared/bots/alphabeta.js';
-import { pickMove, mulberry32 } from '@board/shared/bots/strength.js';
+import { pickMove, mulberry32, MAX_ELO } from '@board/shared/bots/strength.js';
 import { Match } from '@board/shared/game/match.js';
 import rules, { nameOf, SWAP_PLY } from '../rules.js';
 import { boardFrom, createEngine, vcf, vct, T, WIN, SWAP } from './engine.js';
@@ -34,8 +34,11 @@ export function createBrain({ ttBits = 18 } = {}) {
 
   function result(id, extra = {}) { return { id, score: 0, depth: 0, nodes: 0, book: false, ...extra }; }
 
-  /** An opening move, or null: the centre, White's answer beside it, and Black's three stones in the Swap opening */
-  function opening(state, rng, strong) {
+  /**
+   * An opening move, or null: the centre, White's answer beside it, and Black's three stones in the Swap opening. elo: the level
+   * placing them (the hint places them at full strength)
+   */
+  function opening(state, rng, elo) {
     const n = state.n, mid = (n >> 1) * n + (n >> 1);
     if (state.stones === 0) return nameOf(n, mid);
     const near = (p, list) => {
@@ -52,12 +55,16 @@ export function createBrain({ ttBits = 18 } = {}) {
       const list = near(state.last, state.swap ? [...NEIGHBOURS, [2, 0], [2, 1], [1, 2], [0, 2]] : NEIGHBOURS);
       return list.length ? nameOf(n, list[Math.floor(rng() * list.length)]) : null;
     }
-    if (inSwapOpening(state) && state.ply === 2) return balancedThird(state, rng, strong);
+    if (inSwapOpening(state) && state.ply === 2) return balancedThird(state, rng, elo);
     return null;
   }
 
-  /** Black's third stone in the Swap opening: the one that leaves White least to gain from either choice */
-  function balancedThird(state, rng, strong) {
+  /**
+   * Black's third stone in the Swap opening: the one that leaves White least to gain from either choice. Below 1400 any stone near
+   * the others; above, each judged by a search whose budget grows with the level (2500 nodes at 1400, 20000 at the top): a strong
+   * player choosing as White reads the position well, and a shallow judge left it 80% of the games.
+   */
+  function balancedThird(state, rng, elo) {
     const b = boardFrom(state);
     const n = state.n;
     const cands = [];
@@ -68,14 +75,15 @@ export function createBrain({ ttBits = 18 } = {}) {
       for (let q = 0; q < n * n && !close; q++) if (state.b[q] !== '.' && Math.max(Math.abs(q % n - x), Math.abs(Math.floor(q / n) - y)) <= 2) close = true;
       if (close) cands.push(p);
     }
-    if (!strong) return nameOf(n, cands[Math.floor(rng() * cands.length)]);
+    if (elo < 1400) return nameOf(n, cands[Math.floor(rng() * cands.length)]);
+    const nodes = Math.round(2500 + (17500 * Math.min(1, (elo - 1400) / 1000)));
     noise('');
     const scored = [];
     for (const p of cands) {
       const q = b.q(p);
       b.make(q);
       b.rootPly = b.ply; b.rootOpts = { limit: 20 };
-      const r = search.best(b, { maxNodes: 2500, timeMs: 300 });
+      const r = search.best(b, { maxNodes: nodes, timeMs: 300 + nodes / 20 });
       b.unmake(q);
       scored.push({ p, s: r.score }); // White's best, keeping or swapping
     }
@@ -101,10 +109,14 @@ export function createBrain({ ttBits = 18 } = {}) {
       // the bot gives the weaker seat the edge the other one has (skill.js seatEdge): White's in freestyle, Black's in the Swap
       // opening. `edge: false` (tools/sim.mjs) plays the level itself
       const asked = req.elo ?? 1200;
-      const p = connect5Params(req.edge === false ? asked : asked + (state.turn === 0 ? -1 : 1) * seatEdge(asked, state.swap));
+      // one seat plays above the level by the edge and the other below it, as far as there's room above: at the top (elo 2400) the
+      // bot can't play stronger, so it doesn't play weaker in the other seat either (a strong player beat it in both seats)
+      const edge = seatEdge(asked, state.swap);
+      const fair = Math.sign(edge) * Math.min(Math.abs(edge), Math.max(0, MAX_ELO - asked));
+      const p = connect5Params(req.edge === false ? asked : asked + (state.turn === 0 ? -1 : 1) * fair);
       const rng = mulberry32(((req.seed ?? 1) ^ Math.imul(state.ply + 1, 2654435761)) >>> 0);
       if (state.win || state.stones >= state.n * state.n) return result(null, { elo: p.elo });
-      const book = opening(state, rng, p.elo >= 1400);
+      const book = opening(state, rng, p.elo);
       if (book) return result(book, { book: true, elo: p.elo });
       const b = boardFrom(state);
       const us = b.side, them = us ^ 1;
@@ -152,7 +164,7 @@ export function createBrain({ ttBits = 18 } = {}) {
       if (state.win) return { score: -3000, best: null, depth: 0 };
       if (state.stones >= state.n * state.n) return { score: 0, best: null, depth: 0 };
       if (inSwapOpening(state) || state.stones < 2) {
-        const book = opening(state, mulberry32(state.ply + 1), true);
+        const book = opening(state, mulberry32(state.ply + 1), MAX_ELO);
         if (book) return { score: 0, best: book, depth: 0 };
       }
       const b = boardFrom(state);

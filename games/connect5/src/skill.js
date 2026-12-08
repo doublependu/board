@@ -23,8 +23,14 @@ export const SKILL = {
   start: 750, // a beginner (novice ≈ 580) still wins within a few games; a strong player climbs from nearer
   table: [[320, 450], [225, 580], [150, 810], [100, 1080], [60, 1400], [40, 1800], [25, 2200]],
   // the grade can't tell a strong player from a middling one here (a hint follower loses ~106 a move by it, the one-ply 'solid'
-  // ~107): a strong player climbs on results, and a streak may move the rating faster than the shared 2.5
-  streakCap: 4
+  // ~107): above 1100 the moves are left out and a rating moves on results alone (otherwise they pull a strong player back down
+  // to about 1000, and the climb stalls below its level), and a streak may move it faster than the shared 2.5
+  reach: 1100,
+  streakCap: 4,
+  k: 110, // and a bigger step: climbing on results, a strong player's occasional loss resets the streak's speed-up
+  // the director's thresholds are chess's (a clear advantage at 250 cp, decided at 1000): here an open three is ~300 and a four 1000,
+  // routine threats, so without a scale the bot eased off whenever it made one (every strategy scored above 50%)
+  evalScale: 3
 };
 
 export function connect5Params(elo) {
