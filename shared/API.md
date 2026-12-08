@@ -205,11 +205,18 @@ bot's strength move by move; `skill.js` keeps the player's model between games. 
 skill: { start: 600,                                   // a new player's rating
          table: [[75, 300], [47, 870], [3.8, 2100]],   // average loss per move → rating on this bot's scale, loss falling
          reach: 1100,                                  // optional: above it the grade can't tell players apart; results alone
+         floor: 700,                                   // optional: nor below it (the table's flat bottom): a loss there only
+                                                       //   says "no stronger than the floor", pulling a rating above it down
+         informative: 600,                             // optional: a move counts while its best scores less than this either
+                                                       //   way (the grade's units); beyond it the position is decided
          streakCap: 2.5,                               // optional: how far a winning (or losing) streak speeds the rating up
          k: 64,                                        // optional: the smallest rating step after the first games (Elo's K)
          evalScale: 1 }                                // optional: evaluation units per chess centipawn, for the director's
                                                        //   thresholds (comeback window, resigning)
 ```
+
+`choose`'s `score` is what the director reads, in chess centipawns once divided by `evalScale`. A search whose scores aren't
+centipawn-like can map them itself instead (Go's `directorScore`: a winrate, with 250 at 85% and −1000 at about 2%).
 
 `streakCap` (default 2.5) is for a game whose grading can't tell a strong player from a middling one (Connect 5: a shallow grader
 scores a hint follower's moves about as a one-ply player's). Its rating then climbs on results alone, and a strong player would win

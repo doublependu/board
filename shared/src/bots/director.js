@@ -33,6 +33,8 @@ export class Director {
   constructor(baseElo, gamesPlayed = 0, skill = null, past = null) {
     this.table = skill?.table ?? null;
     this.reach = skill?.reach ?? Infinity; // above it the moves' loss can't tell players apart (skill.js updateAfterGame)
+    this.floor = skill?.floor ?? -Infinity; // nor below it: a loss there says only "no stronger than the floor"
+    this.informative = skill?.informative ?? 600; // a position whose best move scores this much or more either way is decided
     // the game's evaluation units per chess centipawn, for the thresholds below (def.skill.evalScale: Connect 5's open three is ~300,
     // a routine threat, not the clear advantage 300 cp is in chess)
     this.scale = skill?.evalScale ?? 1;
@@ -82,14 +84,15 @@ export class Director {
    * def.skill.table), as far as this game's number of moves supports, recomputed each time so a few early moves can't run away with it.
    */
   observeLoss(loss, { before = 0, forced = false, lopsided = false } = {}) {
-    if (forced || !isInformative(before)) return;
+    if (forced || !isInformative(before, this.informative)) return;
     this.accuracies.push(moveAccuracy(before, before - loss));
     this.losses.push(clamp(loss, 0, 600));
     const trust = this.gamesPlayed < 5 ? 1 : lopsided ? 0.5 : 0;
     const n = this.losses.length;
     if (trust && n >= 8 && n % 2 === 0 && this.start < this.reach) {
       const all = (this.past.sum + this.losses.reduce((a, b) => a + b, 0)) / (this.past.n + n);
-      const perf = Math.min(this.reach, acplToElo(all, this.table)) + TARGET_OFFSET;
+      const claim = acplToElo(all, this.table);
+      const perf = (claim <= this.floor ? Math.min(this.start, this.floor) : Math.min(this.reach, claim)) + TARGET_OFFSET;
       this.base = clamp(this.start + ((perf - this.start) * trust * n) / (n + 16), MIN_ELO, MAX_ELO);
     }
   }
