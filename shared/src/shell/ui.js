@@ -131,14 +131,15 @@ export class UI {
     ];
   }
 
-  /** Which side to play: [label, value] for each side, and Random */
-  sideButtons(action) {
+  /** Which side to play: [label, value] for each side, and Random. `onSide` (optional) takes the side instead of emitting `action` */
+  sideButtons(action, onSide = null) {
     const d = this.def;
+    const pick = (side) => (onSide ? onSide(side) : this.emit(action, side));
     return [
       h('div', { class: 'row' },
-        this.btn(`${d.sideIcons?.[0] ?? '●'} ${d.sideNames[0]}`, () => this.emit(action, 0), 'primary'),
-        this.btn(`${d.sideIcons?.[1] ?? '○'} ${d.sideNames[1]}`, () => this.emit(action, 1))),
-      this.btn('🎲 Random side', () => this.emit(action, 'random'))
+        this.btn(`${d.sideIcons?.[0] ?? '●'} ${d.sideNames[0]}`, () => pick(0), 'primary'),
+        this.btn(`${d.sideIcons?.[1] ?? '○'} ${d.sideNames[1]}`, () => pick(1))),
+      this.btn('🎲 Random side', () => pick('random'))
     ];
   }
 
@@ -151,6 +152,8 @@ export class UI {
       h('div', { class: 'menu' },
         hasAutosave ? this.btn('▶ Continue', () => this.emit('continue'), 'primary') : null,
         this.btn('🤖 Play vs bot', () => this.showSidePicker(), hasAutosave ? '' : 'primary'),
+        // a game's own entries (def.menuItems: [{ id, label }]; boot runs the item's run(ctrl, ui))
+        ...(d.menuItems ?? []).map((it) => this.btn(it.label, () => this.emit('menuItem', it.id), '', { 'data-menu-item': it.id })),
         this.btn('👥 Play with a friend here', () => this.emit('local')),
         ...this.onlineButton(),
         this.btn('🎓 Learn', () => this.emit('learn')),
@@ -165,11 +168,12 @@ export class UI {
     this.show('title', panel, { corner: true });
   }
 
-  showSidePicker() {
+  /** The side picker; a game's own entry may give its title, lead and what a side starts (onSide) */
+  showSidePicker({ title = 'Play vs bot', lead = `${this.def.sideNames[0]} moves first.`, onSide = null } = {}) {
     const panel = h('div', { class: 'panel' },
-      h('h2', {}, 'Play vs bot'),
-      h('p', { class: 'lead' }, `${this.def.sideNames[0]} moves first.`),
-      h('div', { class: 'menu' }, ...this.sideButtons('newGame'), this.btn('Cancel', () => this.close('side'))));
+      h('h2', {}, title),
+      h('p', { class: 'lead' }, lead),
+      h('div', { class: 'menu' }, ...this.sideButtons('newGame', onSide), this.btn('Cancel', () => this.close('side'))));
     this.show('side', panel, { dismiss: () => this.close('side') });
   }
 
@@ -329,13 +333,16 @@ export class UI {
     });
   }
 
-  showGameOver({ title, reason, glyph = '', rating = null, why = null, mode, win }) {
+  /** extra: the game's own line and buttons (def.resultExtra: { text, actions: [{ label, run }] }), e.g. Go's handicap offer */
+  showGameOver({ title, reason, glyph = '', rating = null, why = null, mode, win, extra = null }) {
     this.close('over');
     const panel = h('div', { class: 'panel', style: 'text-align:center' },
       glyph ? h('div', { class: 'result-big' }, glyph) : null,
       h('h2', {}, title),
       h('p', { class: 'lead' }, reason),
       why ? h('p', { class: 'lead', style: 'color:var(--text)' }, '💡 ', why) : null,
+      extra?.text ? h('p', { class: 'lead', style: 'color:var(--text)' }, extra.text) : null,
+      ...(extra?.actions ?? []).map((a) => this.btn(a.label, () => { this.close('over'); a.run(); }, a.primary ? 'primary' : '', { 'data-extra': a.id ?? a.label })),
       rating ? h('p', { class: 'lead' }, `Your level: ${rating.before} → `,
         h('b', { style: `color:${rating.after >= rating.before ? 'var(--ok)' : 'var(--danger)'}` }, `${rating.after}`), ` · next bot ≈ ${rating.next}`) : null,
       h('div', { class: 'menu' },

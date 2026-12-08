@@ -37,8 +37,8 @@ export function acplToElo(acpl, table = ACPL_TABLE) {
   return T.at(-1)[1];
 }
 
-/** Moves played in already-decided positions say little about skill. */
-export const isInformative = (cpBefore) => Math.abs(cpBefore) < 600;
+/** Moves played in already-decided positions say little about skill (`limit`: def.skill.informative, the grade's units; default 600) */
+export const isInformative = (cpBefore, limit = 600) => Math.abs(cpBefore) < limit;
 
 export const expectedScore = (rating, opp) => 1 / (1 + Math.pow(10, (opp - rating) / 400));
 
@@ -76,12 +76,15 @@ export function pastLoss(history = [], games = 5) {
  * @param reach the highest rating the game's grading can tell apart (def.skill.reach; default no limit). Above it the moves' loss
  *   says nothing (Connect 5's shallow grader rates any strong player about 1000), so a rating there moves on results alone, and
  *   the moves never claim more than the reach.
+ * @param floor the rating at the bottom of the table where the grading stops telling players apart (def.skill.floor; default none): a
+ *   loss there (the table's flat bottom, at or below the floor) says only that the player is no stronger than the floor, so it pulls
+ *   a rating above the floor down to it and leaves one below it alone (Go's grade can't tell a 350 from a 700 player).
  * @param k the smallest step (Elo's K) once the first games are past (def.skill.k; default 64). A game whose grading can't place a
  *   strong player climbs on results alone, and a loss now and then resets the streak's speed-up: a bigger step lets it get there.
  * @param skill the game's def.skill, which gives table, streakCap, reach and k when they aren't passed on their own
  */
 export function updateAfterGame(model, { aiElo, score, acpl = null, samples = 0, accuracy = null, skill = null, table = skill?.table ?? null,
-  streakCap = skill?.streakCap ?? 2.5, reach = skill?.reach ?? Infinity, k = skill?.k ?? 64 }) {
+  streakCap = skill?.streakCap ?? 2.5, reach = skill?.reach ?? Infinity, k = skill?.k ?? 64, floor = skill?.floor ?? -Infinity }) {
   const m = normalizeModel(model);
   // Streaks of the same result mean the estimate is off: move faster.
   let streak = 1;
@@ -99,7 +102,8 @@ export function updateAfterGame(model, { aiElo, score, acpl = null, samples = 0,
     const past = pastLoss(m.history);
     const n = past.n + samples;
     const w = ((m.games < 5 ? 0.6 : 0.05) * n) / (n + 24);
-    r = r * (1 - w) + Math.min(reach, acplToElo((past.sum + acpl * samples) / n, table)) * w;
+    const claim = acplToElo((past.sum + acpl * samples) / n, table);
+    r = r * (1 - w) + (claim <= floor ? Math.min(r, floor) : Math.min(reach, claim)) * w;
   }
   // whatever the moves said, a win never lowers the rating and a loss never raises it (the result card shows both)
   if (score === 1) r = Math.max(r, m.rating);

@@ -93,6 +93,10 @@ export const def = {
   roomActions(ctrl) → [{ label, run }],   // extra buttons in the room menu
   draws: false,                           // no draw offers in rooms
   ops: { type: (table, op, pid) → bool }, // room ops of the game's own (see Room)
+  menuItems: [{ id, label, run(ctrl, ui) }],   // the title menu's own entries, under Play vs bot (Go's Capture Go). run may open
+                                          // ui.showSidePicker({ title, lead, onSide(side) }) and start ctrl.newGame({ variant })
+  resultExtra(ctrl, { score }) → { text, actions: [{ id, label, run, primary }] } | null,   // a line and buttons on the result card
+                                          // (Go's handicap offer after two lost games in a row)
 };
 export default def;
 ```
@@ -201,11 +205,18 @@ bot's strength move by move; `skill.js` keeps the player's model between games. 
 skill: { start: 600,                                   // a new player's rating
          table: [[75, 300], [47, 870], [3.8, 2100]],   // average loss per move → rating on this bot's scale, loss falling
          reach: 1100,                                  // optional: above it the grade can't tell players apart; results alone
+         floor: 700,                                   // optional: nor below it (the table's flat bottom): a loss there only
+                                                       //   says "no stronger than the floor", pulling a rating above it down
+         informative: 600,                             // optional: a move counts while its best scores less than this either
+                                                       //   way (the grade's units); beyond it the position is decided
          streakCap: 2.5,                               // optional: how far a winning (or losing) streak speeds the rating up
          k: 64,                                        // optional: the smallest rating step after the first games (Elo's K)
          evalScale: 1 }                                // optional: evaluation units per chess centipawn, for the director's
                                                        //   thresholds (comeback window, resigning)
 ```
+
+`choose`'s `score` is what the director reads, in chess centipawns once divided by `evalScale`. A search whose scores aren't
+centipawn-like can map them itself instead (Go's `directorScore`: a winrate, with 250 at 85% and −1000 at about 2%).
 
 `streakCap` (default 2.5) is for a game whose grading can't tell a strong player from a middling one (Connect 5: a shallow grader
 scores a hint follower's moves about as a one-ply player's). Its rating then climbs on results alone, and a strong player would win
@@ -246,6 +257,10 @@ Levels 1–10 map to `levelElo(L) = 350 + (L − 1) × 230`.
 `'path'`: tap a piece, then a target (or drag); a multi-step move is tapped step by step or by its last point. `'place'`: a ghost on
 first tap (touch), a place on the second; a mouse places at once; a loupe on big boards on phones. A game with its own way passes
 `interaction: (ctrl) => ({ tap(point), highlights() → {…}, refresh(), clear(), reject(why), movable?(point), dragStart?, drop? })`.
+A placed move with `instant: true` (Go's marking of dead stones) is made on the first tap, touch or not, with no ghost first.
+
+`ctrl.newGame({ mode, side, options, level, variant })`: a `variant` ({ name, options }) is a game's own kind of game (a menu item's,
+a result card's): its options are used when `options` isn't given, and the result card's Rematch and Switch sides keep it.
 
 ## Lessons (`tutorial/engine.js`)
 

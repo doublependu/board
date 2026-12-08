@@ -87,3 +87,34 @@ test('updateAfterGame: streakCap leaves the default step alone and lets a long w
   assert.equal(run({}), run({ streakCap: 2.5 }));
   assert.ok(run({ streakCap: 4 }) > run({}) + 100, `${run({ streakCap: 4 })} vs ${run({})}`);
 });
+
+test('a skill floor: a loss in the table\'s flat bottom pulls a rating above the floor down, and leaves one below it alone', async () => {
+  const { newPlayerModel, updateAfterGame } = await import('../src/bots/skill.js');
+  const { Director } = await import('../src/bots/director.js');
+  const skill = { table: [[74, 700], [65, 810], [8, 2300]], floor: 700 };
+  const after = (rating, games, opts) => updateAfterGame({ ...newPlayerModel(rating), games }, { aiElo: rating, score: 0.5, acpl: 78, samples: 40, ...opts }).rating;
+  // a draw against an equal bot: only the moves move the rating
+  assert.equal(after(400, 1, { skill: { table: skill.table } }) > 450, true, 'without a floor the flat bottom pulls up to 700');
+  assert.equal(after(400, 1, { skill }), 400);
+  assert.ok(after(1000, 1, { skill }) < 1000);
+  assert.ok(after(1000, 1, { skill }) >= after(1000, 1, { skill: { table: skill.table } }));
+  // above the flat bottom the table works as before
+  assert.equal(after(400, 1, { skill, acpl: 65 }), after(400, 1, { skill: { table: skill.table }, acpl: 65 }));
+  // the director's recalibration in the first games: a start below the floor stays where it is
+  const d = new Director(450, 0, skill);
+  for (let i = 0; i < 20; i++) d.observeLoss(80, { before: 0 });
+  assert.equal(d.base, 450);
+  const free = new Director(450, 0, { table: skill.table });
+  for (let i = 0; i < 20; i++) free.observeLoss(80, { before: 0 });
+  assert.ok(free.base > 500, `${free.base}`);
+});
+
+test('a skill\'s informative limit: a move counts while the best move scores less than it either way', async () => {
+  const { Director } = await import('../src/bots/director.js');
+  const { isInformative } = await import('../src/bots/skill.js');
+  assert.ok(isInformative(599) && !isInformative(600) && isInformative(-899, 900) && !isInformative(900, 900));
+  const plain = new Director(800, 0, null), wide = new Director(800, 0, { informative: 900 });
+  for (const d of [plain, wide]) { d.observeLoss(50, { before: 700 }); d.observeLoss(50, { before: -300 }); }
+  assert.equal(plain.losses.length, 1);
+  assert.equal(wide.losses.length, 2);
+});
