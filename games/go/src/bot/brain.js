@@ -115,6 +115,8 @@ export function endgame(m, s) {
 /** The marking (the phase after two passes): agree ('done'), toggle a chain the bot sees otherwise, or play on ('resume') */
 export function markMove(m, playouts, seed) {
   const st = m.state;
+  // twice played out and still disputed (a seki the estimate can't read, or a player who insists): accept, so the game ends
+  if (resumesOf(m) >= 2) return 'done';
   const s = searchOf(m, playouts, seed, { state: { ...st, phase: 'play', passes: 0, dead: [] } });
   if (!s.ownership) return 'done';
   const { unsure } = deadBy(st, s.ownership);
@@ -132,6 +134,34 @@ export function markMove(m, playouts, seed) {
   }
   if (diffs.some((c) => c.stones.some((p) => toggled.has(p)))) return 'resume';
   return `mark:${nameOf(diffs[0].stones[0], st.n)}`;
+}
+
+const resumesOf = (m) => m.ids.reduce((k, id) => k + (id === 'resume'), 0);
+
+/**
+ * After a disputed count (Play on), the side that called stones dead must capture them: the liberties of the other side's chains
+ * this search reads as dead, where a stone isn't its own eye or a self-atari (unless it captures). Best by the search's value.
+ */
+function prove(m, s) {
+  const st = m.state;
+  if (!resumesOf(m) || !s.ownership) return null;
+  const color = st.turn + 1;
+  const { dead } = deadBy(st, s.ownership);
+  const theirs = new Set(dead.filter((p) => st.b[p] && st.b[p] !== color));
+  if (!theirs.size) return null;
+  const pos = fromState(st);
+  const targets = new Set();
+  for (const c of chains(st.b, st.n)) if (theirs.has(c.stones[0])) for (const l of c.libs) targets.add(l);
+  const value = new Map(s.children.map((c) => [c.point, c.value]));
+  let best = null;
+  for (const mv of m.legal()) {
+    if (mv.at === undefined || mv.mark || !targets.has(mv.at)) continue;
+    const i = pos.index(mv.at);
+    if (isEye(pos, i, color) || (!mv.captures?.length && selfAtari(pos, i, color))) continue;
+    const v = (mv.captures?.length ? 10 : 0) + (value.get(mv.at) ?? 0);
+    if (!best || v > best.v) best = { v, id: mv.id };
+  }
+  return best?.id ?? null;
 }
 
 /** A beginner's slip: a random sensible stone (not filling an own eye; a capture now and then; mostly not self-atari) */
@@ -155,7 +185,7 @@ export function createBrain() {
     choose(req) {
       const m = matchOf(req);
       const st = m.state;
-      const p = goParams(req.elo ?? 1200, st.n);
+      const p = req.params ?? goParams(req.elo ?? 1200, st.n); // params: a tuning tool’s own levels
       const seed = ((req.seed ?? 1) ^ Math.imul(m.ply + 1, 2654435761)) >>> 0;
       const rng = mulberry32(seed);
       if (m.over) return { id: null, score: 0, elo: p.elo };
@@ -165,9 +195,10 @@ export function createBrain() {
         if (id) return { id, score: 0, elo: p.elo, oversight: true, playouts: 0 };
       }
       const s = searchOf(m, p.playouts, seed, { timeMs: SAFETY ? p.timeMs : Infinity });
-      if (!s.children.length) return { id: 'pass', score: 0, elo: p.elo, playouts: 0 };
+      if (!s.children.length) return { id: prove(m, s) ?? 'pass', score: 0, elo: p.elo, playouts: 0 };
       const best = s.children[0];
-      const end = endgame(m, s);
+      let end = endgame(m, s);
+      if (end === 'pass') end = prove(m, s) ?? end;
       if (end) return { id: end, score: toScore(best.winrate), winrate: best.winrate, elo: p.elo, playouts: s.playouts };
       let move = best.move;
       if (p.temperature > 0) move = pickByVisits(s.children.map((c) => ({ move: c.move, visits: c.visits })), p.temperature, rng);
