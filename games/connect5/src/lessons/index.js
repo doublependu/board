@@ -227,7 +227,95 @@ const gCentre = {
   }
 };
 
+// ---------------------------------------------------------------- Intermediate
+
+const iFourThree = {
+  id: 'i-four3', title: 'The four-three',
+  run: async (L) => {
+    await pos(L, ['E8', 'F8', 'G8', 'H6', 'H7'], ['D8', 'G9', 'J6', 'K10', 'F5']);
+    mark(L, ['E8', 'F8', 'G8', 'H6', 'H7']);
+    await L.say(['Two of your lines meet at one point: a closed three across, and an open two up the H column.', 'A stone there makes a <b>four</b> and an <b>open three</b> at once: a <b>four-three</b>.']);
+    mark(L, ['H8']);
+    await L.ask({ moves: ['H8'], say: 'Make the four-three.', wrong: 'The point where both lines meet is glowing.' });
+    L.unmark();
+    await L.bot('J8');
+    await L.say('White had to block the four at J8. That left your open three free.');
+    await openFourThenFive(L, ['H5', 'H9'], { H9: ['H10', 'H5'], H5: ['H4', 'H9'] });
+    await L.say('The four-three: White must stop the four, and the three becomes an open four. It’s the most common way to win.');
+  }
+};
+
+const iThreeThree = {
+  id: 'i-three3', title: 'The three-three',
+  run: async (L) => {
+    await pos(L, ['F8', 'G8', 'H6', 'H7'], ['G10', 'L7', 'E5', 'L11']);
+    mark(L, ['F8', 'G8', 'H6', 'H7']);
+    await L.say('Two open twos, one across and one up, meet at H8. A stone there makes <b>two open threes at once</b>: a three-three.');
+    mark(L, ['H8']);
+    await L.ask({ moves: ['H8'], say: 'Make the three-three.', wrong: 'The glowing point makes two open threes.' });
+    L.unmark();
+    await L.bot('J8');
+    await L.say('White blocked the three across. The one up the H column is still open.');
+    await openFourThenFive(L, ['H5', 'H9'], { H9: ['H10', 'H5'], H5: ['H4', 'H9'] });
+    await L.say('White can answer one open three, never two. (Renju, the tournament version, forbids Black the three-three for this very reason: it’s too strong.)');
+  }
+};
+
+const iVcf = {
+  id: 'i-vcf', title: 'Winning with fours (VCF)',
+  run: async (L) => {
+    await pos(L, ['E8', 'F8', 'G8', 'H9', 'H10', 'K7', 'L7'], ['D8', 'H11', 'G10', 'L9', 'E5', 'N12', 'C11']);
+    await L.say(['A four must always be answered, and the answer is forced: one point.', 'So a chain of fours gives your opponent no time at all. That’s a <b>VCF</b>, a victory by continuous fours.']);
+    mark(L, ['H8']);
+    await L.ask({ moves: ['H8'], say: 'First four: across row 8.', wrong: 'Start with the glowing point: it makes a four across.' });
+    L.unmark();
+    await L.bot('J8');
+    mark(L, ['H7']);
+    await L.say('Forced. Now your column H has H8, H9 and H10.');
+    await L.ask({ moves: ['H7'], say: 'Second four: up the H column.', wrong: 'The glowing point makes a four in the H column.' });
+    L.unmark();
+    await L.bot('H6');
+    await L.say('Forced again. And H7 just joined your two stones in row 7, K7 and L7, with one gap at J7.');
+    await openFourThenFive(L, ['J7'], { J7: ['G7', 'M7'] }, 'Fill the gap: an open four in row 7.');
+    await L.say('Three moves, each one forced, and White never had a move of its own. Look for chains of fours: the bot does!');
+  }
+};
+
+const iDefend4 = {
+  id: 'i-defend4', title: 'Defending with your own fours',
+  run: async (L) => {
+    await pos(L, ['F7', 'F8', 'F9', 'J7'], ['F6', 'G10', 'H10', 'J10', 'L8']);
+    mark(L, ['G10', 'H10', 'J10']);
+    await L.say('White has an open three in row 10. You must answer it. But look at your column F.');
+    mark(L, ['F10'], ['F9', 'F10']);
+    await L.say('F10 blocks White’s three at one end, and makes a <b>four</b> of your own: F7 to F10.');
+    await L.ask({ moves: ['F10'], say: 'Block with a four.', wrong: 'The glowing point blocks and makes a four.' });
+    L.unmark();
+    await L.bot('F11');
+    await L.say(['White had to answer your four at F11, and its three is closed now: G10 to J10 can only become a four you can block.', 'Your defence came with a threat, so you kept the initiative.']);
+    await L.quiz('White has an open three, and you can make a four on one of its ends. What’s best?', ['Ignore White’s three', 'Make the four that blocks it'], 1,
+      ['An open three ignored becomes an open four. Block it, with a four of your own if you can.']);
+  }
+};
+
+const iTempo = {
+  id: 'i-tempo', title: 'Tempo: keep the initiative',
+  run: async (L) => {
+    await pos(L, ['G8', 'H8', 'J9'], ['F9', 'J7', 'K10']);
+    await L.say(['Every open three and every four must be answered. While you make them, your opponent only answers.', 'That’s called having the <b>initiative</b>, or tempo.']);
+    mark(L, ['F8', 'J8']);
+    const rec = await L.ask({ moves: ['F8', 'J8'], say: 'Make an open three across row 8.', wrong: 'Extend your two in row 8: a glowing point.' });
+    L.unmark();
+    await L.bot(rec.id === 'J8' ? 'K8' : 'E8');
+    await L.say('White had to block your three. It played where you made it play, not where it wanted to.');
+    await L.quiz('Why did White play there instead of building its own line?', ['It liked that point', 'It had to stop my open three'], 1,
+      ['White had no choice: an open three left alone becomes an open four.']);
+    await L.say('Strong players keep making threats until one of them becomes a double threat. Give your opponent time, and it will start its own.');
+  }
+};
+
 export const TRACKS = [
   { id: 'basics', title: 'Basic moves', practice: 2, lessons: [bPlacing, bFive, bBlocking, bFull] },
-  { id: 'beginner', title: 'Beginner', practice: 4, lessons: [gThrees, gBlock3, gFour, gDirections, gCentre] }
+  { id: 'beginner', title: 'Beginner', practice: 4, lessons: [gThrees, gBlock3, gFour, gDirections, gCentre] },
+  { id: 'intermediate', title: 'Intermediate', practice: 6, lessons: [iFourThree, iThreeThree, iVcf, iDefend4, iTempo] }
 ];
