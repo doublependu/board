@@ -560,6 +560,7 @@ export class Environment {
   dispose(scene) {
     this.group.removeFromParent();
     scene.remove(this.hemi, this.sun, this.sun.target);
+    this.sun.shadow.dispose(); // its shadow map (Medium and High): the renderer doesn't free it with the light
     this.group.traverse((o) => {
       o.geometry?.dispose();
       const m = o.material;

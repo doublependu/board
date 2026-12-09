@@ -32,6 +32,7 @@ export function createPost(renderer, scene, camera) {
     composer,
     render() { composer.render(); },
     setSize(w, h, pr) { composer.setPixelRatio(pr); composer.setSize(w, h); },
-    dispose() { composer.dispose(); target.dispose(); },
+    // EffectComposer.dispose frees only its own two buffers: the passes' (bloom's eleven render targets) are each pass's to free
+    dispose() { for (const pass of composer.passes) pass.dispose(); composer.dispose(); target.dispose(); },
   };
 }
