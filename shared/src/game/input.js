@@ -47,7 +47,8 @@ class PathInput {
     // a stop that ends a sequence here
     const stop = cands.find((m) => m.path.length === this.sel.length);
     if (stop && point === this.sel[this.sel.length - 1]) { this.commit(stop); return; }
-    this.reject();
+    // why the piece picked up can't go there, if the game says (Xiangqi: "The horse's leg is blocked")
+    this.reject(this.sel.length === 1 ? c.def.whyNotMove?.(c.match, this.sel[0], point) ?? null : null);
   }
 
   async chooseAmong(moves) {
