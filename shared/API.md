@@ -267,6 +267,11 @@ Levels 1–10 map to `levelElo(L) = 350 + (L − 1) × 230`.
 first tap (touch), a place on the second; a mouse places at once; a loupe on big boards on phones. A game with its own way passes
 `interaction: (ctrl) => ({ tap(point), highlights() → {…}, refresh(), clear(), reject(why), movable?(point), dragStart?, drop? })`.
 A placed move with `instant: true` (Go's marking of dead stones) is made on the first tap, touch or not, with no ghost first.
+Two optional parts for a move made in steps (Backgammon's play: a checker a step, then ✓ Confirm):
+- `takesWhileBusy?() → bool`: true while the game's own animation runs but it still takes presses (the next step while the last one
+  hops), so a press on a movable piece starts a drag rather than an orbit;
+- `awaitsConfirm?() → bool`: true when a move made on the board waits for the game's own Confirm button (`__game.awaitsConfirm()`;
+  the play harness presses `#game-actions [data-action="confirm"]`).
 
 `ctrl.newGame({ mode, side, options, level, variant })`: a `variant` ({ name, options }) is a game's own kind of game (a menu item's,
 a result card's): its options are used when `options` isn't given, and the result card's Rematch and Switch sides keep it.
@@ -304,10 +309,18 @@ See `net/table.js` for the rest (seats, the line, winner stays, offers, resends,
 
 ## The test hooks (`?test`)
 
-`window.__game`: `state()`, `legal()`, `screenOf(point)`, `pxPerUnit()`, `idle()`, `checkScene()`, `coach()`, `lesson()`,
-`lessons()`, `tti()`, `renderInfo()`, `frameStats()`, `setTier(name)`, `overlay()`, `events()`. The play harness
-(`shared/tools/play/`) drives games through these and real pointer events. `lesson()` is `{ id, step, glow, moves, done }`: `moves`
-the ids an `L.ask` waits for (null for any move, or when it isn't waiting), which the lessons walker tries first.
+`window.__game`: `state()`, `legal()`, `screenOf(point)`, `pxPerUnit()`, `board()`, `idle()`, `checkScene()`, `coach()`, `lesson()`,
+`lessons()`, `tti()`, `renderInfo()`, `frameStats()`, `setTier(name)`, `overlay()`, `events()`, `draws()`, `awaitsConfirm()`. The
+play harness (`shared/tools/play/`) drives games through these and real pointer events. `lesson()` is `{ id, step, glow, moves, done }`:
+`moves` the ids an `L.ask` waits for (null for any move, or when it isn't waiting), which the lessons walker tries first. `board()` is
+`{ cell, corners, points }` for a grid board (`points`: how many). `draws()` is false for a game with no draw offers (the room check
+resigns instead).
+
+What the harness reads from a move in `legal()`: `path` (the points to tap), `drags` (a move that moves several pieces: each
+`[from, to]` dragged in turn), `capturePoints` (the captures, which perf and look wait for; Backgammon's hits). And from a game's
+`tests/strategies.mjs`, besides `STRATEGIES` and `UI`: `SETTINGS` (the settings perf opens the game with), `CELL` (world units per cell, where `board()` has none), `CORNERS` (the corner points),
+`POINTS` (the ids viewports keeps clear of the interface, for a board that isn't a grid), `LOUPE` (the game magnifies under the
+finger), `SNAP` (it snaps a tap that missed to the nearest legal point): the last two lift viewports' smallest-cell limit.
 
 ## The sandbox
 
