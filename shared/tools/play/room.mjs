@@ -200,7 +200,9 @@ async function playOne(people, rng) {
     return false;
   }
   if (Date.now() - t0 > 5000) issues.push({ type: 'note', text: `a move took ${((Date.now() - t0) / 1000).toFixed(1)} s to arrive`, id });
-  return { id, by: mover.name, ply: s.ply + 1 };
+  // the move the table took: the one meant, except where the room decides it (Backgammon's roll online: the dice from both chains)
+  const took = (await st(mover)).moves[s.ply] ?? id;
+  return { id: took, by: mover.name, ply: s.ply + 1 };
 }
 
 // ---------------------------------------------------------------- the run
@@ -261,13 +263,15 @@ try {
   check('all four pages start from the same table', !!agreed0, { fingerprint: agreed0?.[0].room.fingerprint.slice(0, 120) });
   check('the plates name the players', (await grace.page.locator('#p-bottom .name').textContent()).includes('Grace') && (await grace.page.locator('#p-top .name').textContent()).includes('Ada'));
 
-  // Out of turn, and watching, playing a move on the board does nothing.
-  for (const p of [grace, mo]) {
+  // Out of turn, and watching, playing a move on the board does nothing. (Who moves first may be either seat: Backgammon's opening
+  // roll decides it)
+  const offTurn = (await st(ada)).turn === 0 ? grace : ada;
+  for (const p of [offTurn, mo]) {
     const legal = await p.page.evaluate(() => window.__game.legal());
     if (legal[0]) await lib.humanOf(p).play(legal[0], { others: [], legal }).catch(() => {});
   }
   await new Promise((r) => setTimeout(r, 1200));
-  check('a move out of turn, or by a watcher, does nothing', (await st(ada)).room.moves.length === 0 && (await st(grace)).room.sent === null && (await st(mo)).room.sent === null);
+  check('a move out of turn, or by a watcher, does nothing', (await st(ada)).room.moves.length === 0 && (await st(offTurn)).room.sent === null && (await st(mo)).room.sent === null);
 
   // The game, every page agreeing after every move. Halfway, the guest reloads.
   const rng = lib.scriptRng(args.seed);
@@ -331,7 +335,15 @@ try {
   // A draw: Ada offers; Grace says no to the question, thinks again, and accepts from ☰. (Not if the game has ended by its rules:
   // then the game that ended is the one whose next game the checks below follow.)
   const s = endedByRules ? ended[0] : await st(ada);
-  if (!s.over) {
+  // a game with no draws (def.draws false: Backgammon) ends the first game by seat 0's resignation instead: the same player goes
+  // to the line next
+  const noDraws = !s.over && (await ada.page.evaluate(() => window.__game.draws?.() === false));
+  if (noDraws) {
+    await menu(ada, /Resign/);
+    await lib.pressButton(ada, 'Resign');
+    const resigned = await agree(people, 8000, (all) => all.every((x) => x.over));
+    check('a game with no draws: seat 0 resigns from the menu, and every page agrees', resigned && resigned.every((x) => x.result.reason === 'resign'));
+  } else if (!s.over) {
     await menu(ada, /Offer a draw/);
     await grace.page.getByRole('button', { name: 'Accept the draw' }).waitFor({ timeout: 10000 });
     await lib.pressButton(grace, 'Cancel');
@@ -353,7 +365,7 @@ try {
   const n1 = endedByRules ? ended[0].room.n : (await room(ada)).n;
   const told = await until(async () => /Next game: .*back of the line/.test(await ada.page.locator('.overlay[data-name="over"]').textContent().catch(() => '')), 10000);
   check('the game-over box says who plays next, and who goes to the line', !!told);
-  const game2 = await agree(people, endedByRules ? 45000 : 20000, (all) => all.every((x) => x.room.n === n1 + 1));
+  const game2 = await agree(people, endedByRules || timersNow.next > 15000 ? timersNow.next + 20000 : 20000, (all) => all.every((x) => x.room.n === n1 + 1));
   const r2 = game2 && Object.fromEntries(people.map((p, k) => [p.name, game2[k].room]));
   check('with somebody waiting, the next game starts by itself; the loser goes to the back, the winner stays',
     !!r2 && (s.over || (r2.Grace.seat === 0 && r2.Lin.seat === 1 && r2.Ada.place === 0 && r2.Ada.line.join() === 'Ada')),

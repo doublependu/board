@@ -3,7 +3,8 @@
 //   - every button is on screen (or in a panel that scrolls to it), and nothing else in the interface covers it;
 //   - nothing covers the version tag;
 //   - the board's corners are on screen, and its cells are at least 28 CSS px (pxPerUnit() × the cell) on touch screens, 18 with a
-//     mouse, unless the game magnifies under the finger (a loupe: games with interaction 'place');
+//     mouse, unless the game magnifies under the finger (a loupe: games with interaction 'place') or snaps a tap that missed to the
+//     nearest legal point (SNAP: Backgammon);
 //   - in a lesson, Pip covers no glowing point.
 // Screenshots and a report go to recordings/<game>/viewports-<date>/. PROFILES=phone,laptop to pick. Exit code 1 on any problem.
 import { join } from 'node:path';
@@ -20,6 +21,7 @@ const overlap = (a, b) => a && b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < 
 const CELL = mod.CELL ?? 1; // world units per board cell
 const CORNERS = mod.CORNERS ?? [0, 7, 56, 63]; // board points at the corners (an 8×8 board)
 const LOUPE = !!mod.LOUPE; // the game magnifies under the finger
+const SNAP = !!mod.SNAP; // or snaps a tap that missed to the nearest legal point (Backgammon's points: columns ~20 px wide on a phone)
 
 async function check(game, label, { board = true } = {}) {
   const bad = (m) => problems.push(`${label}: ${m}`);
@@ -49,7 +51,7 @@ async function check(game, label, { board = true } = {}) {
     const cell = px * (shown?.cell ?? CELL);
     row.cellPx = +cell.toFixed(1);
     const min = game.touch ? 28 : 18;
-    if (cell < min && !LOUPE) bad(`board cells ${cell.toFixed(1)} CSS px (< ${min}${game.touch ? ' on touch' : ''})`);
+    if (cell < min && !LOUPE && !SNAP) bad(`board cells ${cell.toFixed(1)} CSS px (< ${min}${game.touch ? ' on touch' : ''})`);
     for (const p of shown?.corners ?? CORNERS) {
       const s = await lib.screenOf(game, p);
       if (!s || s.x < 0 || s.y < 0 || s.x > vp.width || s.y > vp.height) bad(`board corner ${p} off screen (${s ? `${Math.round(s.x)},${Math.round(s.y)}` : 'none'})`);

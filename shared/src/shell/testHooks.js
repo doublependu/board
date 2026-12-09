@@ -10,6 +10,8 @@ export function installTestHooks({ stage, ctrl, ui, info, settings, lessons, def
     info: () => ({ ...info, tier: stage.tierName, pixelRatio: stage.pixelRatio, bench: stage.governor.benchResult || null, emaMs: stage.governor.ema }),
     state: () => ctrl.state(),
     legal: () => ctrl.match.legal().map((m) => ({ ...m, move: undefined })),
+    /** false for a game with no draw offers (def.draws: the room tool resigns instead) */
+    draws: () => ctrl.def.draws !== false,
     /** Where a board point is on screen (CSS px) */
     screenOf: (point, y) => ctrl.view.screenOf(point, y),
     pxPerUnit: () => stage.pxPerUnit(),
@@ -22,6 +24,8 @@ export function installTestHooks({ stage, ctrl, ui, info, settings, lessons, def
     },
     /** Whether a tap on a point only shows a ghost first (placing with confirm), for the driver */
     confirmsPlace: (pointerType) => !!ctrl.input?.confirmMode?.(pointerType),
+    /** Whether a move made on the board waits for the game's Confirm button (Backgammon's play, its confirm setting), for the driver */
+    awaitsConfirm: () => !!ctrl.input?.awaitsConfirm?.(),
     canvasSize: () => ({ css: [stage.canvas.clientWidth, stage.canvas.clientHeight], px: [stage.canvas.width, stage.canvas.height], dpr: window.devicePixelRatio, pixelRatio: stage.pixelRatio }),
     checkScene: () => ctrl.checkScene(),
     events: () => ctrl.events.slice(),
