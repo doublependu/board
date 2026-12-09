@@ -22,6 +22,8 @@ export const CORNERS = [0, 11, 12, 23];
 // a point is 19–26 CSS px wide on a phone (under the 28 px touch minimum: no 15-column board is wider on a 390 px screen), so a tap
 // that misses snaps to the nearest legal point within 1.25 columns (src/view.js nearest, src/input.js tap)
 export const SNAP = true;
+// the board ids viewports keeps clear of the interface: the 24 points, the bars and the trays
+export const POINTS = Array.from({ length: 28 }, (_, i) => i);
 
 export { rules };
 

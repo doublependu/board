@@ -20,7 +20,7 @@ export function installTestHooks({ stage, ctrl, ui, info, settings, lessons, def
       const b = ctrl.view.board;
       if (!b) return null;
       const [cols, rows] = b.cols && b.rows ? [b.cols, b.rows] : b.size ? [b.size, b.size] : [0, 0];
-      return { cell: b.cell ?? null, corners: cols ? [0, cols - 1, (rows - 1) * cols, rows * cols - 1] : null };
+      return { cell: b.cell ?? null, corners: cols ? [0, cols - 1, (rows - 1) * cols, rows * cols - 1] : null, points: cols ? cols * rows : null };
     },
     /** Whether a tap on a point only shows a ghost first (placing with confirm), for the driver */
     confirmsPlace: (pointerType) => !!ctrl.input?.confirmMode?.(pointerType),

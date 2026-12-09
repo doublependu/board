@@ -5,6 +5,8 @@
 //   - the board's corners are on screen, and its cells are at least 28 CSS px (pxPerUnit() × the cell) on touch screens, 18 with a
 //     mouse, unless the game magnifies under the finger (a loupe: games with interaction 'place') or snaps a tap that missed to the
 //     nearest legal point (SNAP: Backgammon);
+//   - no board point lies under the interface: a plate, the buttons, the room note (every cell of a grid board, or the game's POINTS;
+//     the corners if neither);
 //   - in a lesson, Pip covers no glowing point.
 // Screenshots and a report go to recordings/<game>/viewports-<date>/. PROFILES=phone,laptop to pick. Exit code 1 on any problem.
 import { join } from 'node:path';
@@ -22,6 +24,7 @@ const CELL = mod.CELL ?? 1; // world units per board cell
 const CORNERS = mod.CORNERS ?? [0, 7, 56, 63]; // board points at the corners (an 8×8 board)
 const LOUPE = !!mod.LOUPE; // the game magnifies under the finger
 const SNAP = !!mod.SNAP; // or snaps a tap that missed to the nearest legal point (Backgammon's points: columns ~20 px wide on a phone)
+const POINTS = mod.POINTS ?? null; // the board ids to keep clear of the interface, for a board that isn't a grid
 
 async function check(game, label, { board = true } = {}) {
   const bad = (m) => problems.push(`${label}: ${m}`);
@@ -55,6 +58,15 @@ async function check(game, label, { board = true } = {}) {
     for (const p of shown?.corners ?? CORNERS) {
       const s = await lib.screenOf(game, p);
       if (!s || s.x < 0 || s.y < 0 || s.x > vp.width || s.y > vp.height) bad(`board corner ${p} off screen (${s ? `${Math.round(s.x)},${Math.round(s.y)}` : 'none'})`);
+    }
+    // the interface over the board: a point whose middle is under a plate or the buttons can't be seen, and a tap there presses them
+    const ids = POINTS ?? (shown?.points ? Array.from({ length: shown.points }, (_, i) => i) : shown?.corners ?? CORNERS);
+    const at = await game.page.evaluate((list) => list.map((p) => [p, window.__game.screenOf(p)]), ids);
+    for (const id of ['p-top', 'p-bottom', 'btn-menu', 'hud-actions', 'hud-actions-top', 'game-actions', 'room-note']) {
+      const h = r.named[id];
+      if (!h) continue;
+      const under = at.filter(([, s]) => s && s.x > h.x && s.x < h.x + h.w && s.y > h.y && s.y < h.y + h.h).map(([p]) => p);
+      if (under.length) bad(`${id} covers board point${under.length > 1 ? 's' : ''} ${under.slice(0, 6).join(', ')}${under.length > 6 ? ` (${under.length} in all)` : ''}`);
     }
     // Pip and the glowing points (in a lesson)
     const lesson = await game.page.evaluate(() => window.__game.lesson());
