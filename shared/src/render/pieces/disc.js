@@ -93,6 +93,7 @@ export class DiscView {
 
   build(factory) {
     this.factory = factory;
+    this.dropCap(); // setLabel below makes it again for the new body
     this.idleG.clear();
     if (this.pick) this.pick.removeFromParent();
     if (this.blob) { this.blob.removeFromParent(); this.blob = null; }
@@ -159,11 +160,15 @@ export class DiscView {
     this.rebuild(this.factory);
   }
 
-  /** The top face's label: a canvas (or texture) drawn flat on the disc's top, turned by labelYaw */
+  /**
+   * The top face's label: a canvas (or texture) drawn flat on the disc's top, turned by labelYaw. A texture passed in stays the
+   * caller's (it may be shared by many pieces: Xiangqi's labels): the view disposes only a texture it made from a canvas.
+   */
   setLabel(src) {
     this.labelSrc = src;
-    if (this.cap) { this.cap.removeFromParent(); this.cap.material.map?.dispose(); this.cap.material.dispose(); this.cap = null; }
+    this.dropCap();
     if (!src) return;
+    this.capOwnsMap = !src.isTexture;
     const tex = src.isTexture ? src : new CanvasTexture(src);
     tex.colorSpace = 'srgb';
     tex.anisotropy = 4;
@@ -175,6 +180,16 @@ export class DiscView {
     this.cap.position.y = topY + 0.004;
     this.cap.renderOrder = 2;
     (this.stacked ? this.topG : this.idleG).add(this.cap);
+  }
+
+  /** Takes the label off and frees what the view made for it (not a texture passed in) */
+  dropCap() {
+    if (!this.cap) return;
+    this.cap.removeFromParent();
+    if (this.capOwnsMap) this.cap.material.map?.dispose();
+    this.cap.material.dispose();
+    this.cap.geometry.dispose();
+    this.cap = null;
   }
 
   setLabelYaw(yaw) {
@@ -200,7 +215,7 @@ export class DiscView {
   dispose() {
     this.root.removeFromParent();
     this.material.dispose();
-    if (this.cap) { this.cap.material.map?.dispose(); this.cap.material.dispose(); this.cap.geometry.dispose(); }
+    this.dropCap();
   }
 }
 

@@ -86,7 +86,7 @@ export class XiangqiView {
     const side = v.side, type = v.kind;
     const towardOwner = this.tabletop || this.orientation === side;
     const faces = this.tabletop ? side : this.orientation; // the side the label's top points away from
-    // the textures are shared and cached (labels.js): set one only when it changes, since setLabel disposes the old one
+    // the textures are shared and cached (labels.js): set one only when it changes (setLabel makes a new cap each time)
     const tex = labelTexture(side, type, this.labelStyle, towardOwner, this.labelSize);
     if (v.labelSrc !== tex) { v.labelYaw = faces === 1 ? Math.PI : 0; v.setLabel(tex); } else v.setLabelYaw(faces === 1 ? Math.PI : 0);
   }
