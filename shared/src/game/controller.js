@@ -119,7 +119,8 @@ export class Controller {
     this.humanSide = side === 'random' ? (Math.random() < 0.5 ? 0 : 1) : side;
     this.seats = seats ?? (mode === 'local' ? ['you', 'you'] : this.humanSide === 0 ? ['you', 'bot'] : ['bot', 'you']);
     this.practiceLevel = level;
-    this.match = new Match(this.def.rules, { options: options ?? this.def.options(this.settings), seed });
+    // def.options may read who plays which side (Backgammon's score across games is kept by player)
+    this.match = new Match(this.def.rules, { options: options ?? this.def.options(this.settings, { mode, side: this.humanSide }), seed });
     this.director = Director.forPlayer(this.player, this.def.skill);
     this.lastBotElo = this.director.base;
     this.rated = false;
@@ -739,6 +740,8 @@ export class Controller {
 
   roomTick() {
     if (!this.room) return;
+    // the game's own page work in a room (Backgammon's dice: its head logged, its answer to a roll)
+    this.def.roomTick?.(this);
     const t = this.room.table;
     for (const c of [0, 1]) {
       const key = `${t.n}:${t.seats[c]}`;

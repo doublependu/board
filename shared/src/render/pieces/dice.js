@@ -59,7 +59,8 @@ export class DieView {
       order.push(ax);
     }
     // sort triangles by face so each face is one group
-    const src = idx ? Array.from(idx.array) : null;
+    // (RoundedBoxGeometry is non-indexed in this three.js: its triangles are the vertices in order)
+    const src = idx ? Array.from(idx.array) : Array.from({ length: n.count }, (_, i) => i);
     const byFace = [[], [], [], [], [], []];
     for (let t = 0; t < tris; t++) byFace[order[t]].push(t);
     const out = [];

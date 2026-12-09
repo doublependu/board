@@ -19,7 +19,8 @@
 //   { t: 'move', n, ply, m }    play move id m, the side on move's, at ply `ply` of game n (an illegal id is ignored)
 //   { t: 'resign', n }          { t: 'offer', n, ply }  { t: 'accept', n, ply }   (no offers when `def.draws === false`)
 //   { t: 'new', n, o? }         the next game, once this one is over or not begun; `o`, if valid, changes the rules from then on
-// and the game's own ops, `def.ops` (Go's pass and marking, Backgammon's dice and cube, Connect 5's swap):
+// and the game's own ops, `def.ops` (Go's pass and marking, Backgammon's dice, Connect 5's swap). `def.opOnly(id)` true: the move op
+// refuses that id, so only a game op plays it (Backgammon's 'roll:a-b'):
 //   def.ops = { [t]: (table, op, pid) => what | true | null }
 // A handler sees an op of its type that names the game on the table (op.n === table.n), validates it and applies it, and returns
 // what happened (an object, reported with `t` as for the built-in ops), `true`, or null/false to ignore it. It must be a pure
@@ -265,6 +266,8 @@ export class Table {
       }
       case 'move': {
         if (op.n !== this.n || this.over || op.ply !== this.moves.length || mine === -1 || mine !== this.turn) return null;
+        // a move only a game op may play (Backgammon's rolls online: the dice op's)
+        if (this.def.opOnly?.(op.m)) return null;
         const rec = this.play(op.m);
         return rec ? { t: 'move', rec } : null;
       }

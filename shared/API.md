@@ -75,7 +75,8 @@ export const def = {
   turnCamera: true,                       // the camera swaps sides with the player in local games
   settings: [{ key, label, options: [[value, label]], default }],   // the game's own options, under settings.rules, shown in Settings
   actions(match, ctrl) → [{ id, label, run, primary }],   // buttons above the bottom plate; a move with no point (pass, swap) has one, id = the move's id
-  options: (settings) => ({}),            // the match options for a new game (board size, komi, rule variant…)
+  options: (settings, ctx) => ({}),       // the match options for a new game (board size, komi, rule variant…); ctx: { mode, side }
+                                          // for a game against the bot or on this screen (none for a room's table)
   resultText: { reason: 'text' },
   describe: (move, match) => move.id,     // a move's name in hints, Why? and the move list
   label: (match) => 'Move 12 · Dark to move',   // a checkpoint's label
@@ -93,6 +94,10 @@ export const def = {
   roomActions(ctrl) → [{ label, run }],   // extra buttons in the room menu
   draws: false,                           // no draw offers in rooms
   ops: { type: (table, op, pid) → bool }, // room ops of the game's own (see Room)
+  opOnly(id) → bool,                      // a move id only a game op may play: the move op refuses it (Backgammon's rolls online)
+  checkOptions(o) → options | null,       // a room table's options, checked (and completed: Backgammon's chained dice)
+  roomTick(ctrl),                         // the game's page work in a room, each second and on presence changes
+  onRoomOp(what, { ctrl, ui, table, me, mine, who }),   // after one of the game's own ops is applied
   menuItems: [{ id, label, run(ctrl, ui) }],   // the title menu's own entries, under Play vs bot (Go's Capture Go). run may open
                                           // ui.showSidePicker({ title, lead, onSide(side) }) and start ctrl.newGame({ variant })
   resultExtra(ctrl, { score }) → { text, actions: [{ id, label, run, primary }] } | null,   // a line and buttons on the result card
@@ -211,12 +216,16 @@ skill: { start: 600,                                   // a new player's rating
                                                        //   way (the grade's units); beyond it the position is decided
          streakCap: 2.5,                               // optional: how far a winning (or losing) streak speeds the rating up
          k: 64,                                        // optional: the smallest rating step after the first games (Elo's K)
-         evalScale: 1 }                                // optional: evaluation units per chess centipawn, for the director's
+         evalScale: 1,                                 // optional: evaluation units per chess centipawn, for the director's
                                                        //   thresholds (comeback window, resigning)
+         directorCp: (score) => cp }                   // optional, in place of evalScale: the game's score (choose's, and
+                                                       //   the grade's) → chess centipawns, any curve (Backgammon's equity)
 ```
 
 `choose`'s `score` is what the director reads, in chess centipawns once divided by `evalScale`. A search whose scores aren't
-centipawn-like can map them itself instead (Go's `directorScore`: a winrate, with 250 at 85% and −1000 at about 2%).
+centipawn-like can map them itself instead (Go's `directorScore`: a winrate, with 250 at 85% and −1000 at about 2%), or give
+`directorCp`, which the director applies to every score it reads, the grade's after your move included (Backgammon: equity in
+millipoints, with 250 at 0.85 points, about an 80–85% favourite).
 
 `streakCap` (default 2.5) is for a game whose grading can't tell a strong player from a middling one (Connect 5: a shallow grader
 scores a hint follower's moves about as a one-ply player's). Its rating then climbs on results alone, and a strong player would win
