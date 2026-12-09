@@ -3,8 +3,9 @@
 // The board as the shared PointsBoard numbers it (render/boards/points.js): ids 0–23 are the points as White (side 0) counts them,
 // id = point − 1, so id 0 is White's 1-point and id 23 its 24-point. Black (side 1) counts the other way: its point n is id 24 − n.
 // BAR[side] = 24 + side, OFF[side] = 26 + side. White moves from id 23 down to 0 and bears off below it; Black moves up.
-// Two more ids name things to tap: DICE (the cup to roll; the dice to confirm a play) and CUBE (the doubling cube). Double, take and
-// drop have no point: they are buttons (def.actions, whose id is the move's).
+// Two more ids name things to tap: DICE (the dice's place, to roll) and CUBE (the doubling cube, to double). A play's path is its
+// steps' from and to ids in order (the input makes it a step at a time; the last step makes it). Double, take and drop have no point:
+// they are buttons too (def.actions, whose id is the move's).
 //
 // The rules (Decision 4 in ai/plan_0.md): standard backgammon. The opening roll (one die each, again on a tie) decides who starts,
 // with those two dice. A play must use both dice if it can, all four of a double if it can, and the higher die if only one can be
@@ -187,6 +188,26 @@ export function contact(pos) {
   return a + b > 23;
 }
 
+/**
+ * The play automatic bearing off makes (the autoBear setting): once there's no contact and all the mover's checkers are home, the play
+ * that bears off the most, then leaves the fewest pips, then covers the most home points (fewer gaps for the next roll). Else null.
+ */
+export function bearOffPlay(state) {
+  if (state.phase !== 'move' || !state.dice) return null;
+  const s = state.turn, pos = posOf(state), o = s * W;
+  if (contact(pos)) return null;
+  for (let i = 6; i <= 24; i++) if (pos[o + i]) return null;
+  let best = null;
+  for (const pl of genPlays(pos, s, state.dice[0], state.dice[1])) {
+    const q = pl.pos;
+    let covered = 0;
+    for (let i = 0; i < 6; i++) if (q[o + i]) covered++;
+    const score = q[o + 25] * 10000 - pips(q, s) * 10 + covered;
+    if (!best || score > best.score) best = { score, id: playId(pl.steps) };
+  }
+  return best?.id ?? null;
+}
+
 // ---------------------------------------------------------------- notation
 
 const pointName = (i) => (i >= 24 ? 'bar' : String(i + 1));
@@ -268,7 +289,8 @@ const START = { 24: 2, 13: 5, 8: 3, 6: 5 };
 /**
  * The options a game is played by: { cube: true, match: null | { to, score: [w, b], crawford }, chain: false, diceSeed, setup }.
  * A lesson's `setup`: { w: { point: count }, b: { point: count } (each in its own point numbers, 25 for the bar), turn,
- * dice: [a, b] (to move now) or none (to roll), cube, owner }; whatever isn't on the board is borne off.
+ * dice: [a, b] (to move now) or none (to roll), cube, owner, rolls: [[a, b], …] (the dice of the rolls after it, in order: a lesson's
+ * script; past the list, the seed's) }; whatever isn't on the board is borne off.
  */
 export function normalizeOptions(options = {}) {
   const o = options || {};
@@ -312,6 +334,8 @@ export function create(options = {}, seed = 1) {
     if (Number.isInteger(setup.cube) && setup.cube >= 1) cube = setup.cube;
     if (setup.owner === 0 || setup.owner === 1) owner = setup.owner;
     shown = dice ? { side: turn, dice: dice.slice() } : null;
+    const okDie = (d) => Number.isInteger(d) && d >= 1 && d <= 6;
+    if (Array.isArray(setup.rolls)) opt.rolls = setup.rolls.filter((r) => Array.isArray(r) && r.length === 2 && r.every(okDie)).map((r) => r.slice());
   } else {
     placeSide(p, bar, 0, START);
     placeSide(p, bar, 1, START);
@@ -385,8 +409,10 @@ function playMoves(state) {
     }));
     const path = [];
     for (const st of steps) path.push(st.fromId, st.toId);
-    path.push(DICE);
-    return { id: playId(pl.steps), kind: 'play', steps, path, key: pl.key, used: pl.used };
+    // drags: one per step, for the test driver (a play moves up to four checkers: its path's ends aren't one checker's)
+    // capturePoints: where the play hits (a hit is Backgammon's capture, for the tools that look for one: perf, look)
+    return { id: playId(pl.steps), kind: 'play', steps, path, drags: steps.map((st) => [st.fromId, st.toId]),
+      capturePoints: steps.filter((st) => st.hit).map((st) => st.toId), key: pl.key, used: pl.used };
   });
 }
 
@@ -416,7 +442,7 @@ export function play(state, move) {
   let rec;
   switch (move.kind) {
     case 'roll': {
-      const dice = move.dice ? move.dice.slice() : diceFor(state.seed, state.rolls);
+      const dice = move.dice ? move.dice.slice() : state.opt.rolls?.[state.rolls - 1]?.slice() ?? diceFor(state.seed, state.rolls);
       next.dice = dice;
       next.rolls = state.rolls + 1;
       next.shown = { side, dice: dice.slice() };
@@ -511,15 +537,16 @@ export function pointsOf(state, result) {
 /**
  * The single-die steps a half-made play can go on with: the steps already made (each { from, die }, the mover's own point indices)
  * are a start of some legal play, and each step returned keeps it one. [{ from, to, hit, die }], `to` < 0 for off.
- * `done` is true when the steps already make a whole legal play (its `play` is the legal move).
+ * `done` is true when the steps already make a whole legal play (its `play` is the legal move). `only`: the position keys of the plays
+ * allowed (a lesson waiting for some), or null for every legal play.
  */
-export function nextSteps(state, made) {
+export function nextSteps(state, made, only = null) {
   const s = state.turn;
   if (state.phase !== 'move' || !state.dice) return { steps: [], done: false, play: null };
   const plays = genPlays(posOf(state), s, state.dice[0], state.dice[1]);
   if (!plays.length) return { steps: [], done: false, play: null };
   const need = plays[0].used;
-  const goal = new Set(plays.map((p) => p.key));
+  const goal = new Set(plays.map((p) => p.key).filter((k) => !only || only.has(k)));
   const pos = posOf(state);
   const left = state.dice[0] === state.dice[1] ? [state.dice[0], state.dice[0], state.dice[0], state.dice[0]] : state.dice.slice();
   for (const st of made) {

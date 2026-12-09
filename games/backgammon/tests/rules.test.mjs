@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { Match } from '@board/shared/game/match.js';
 import rules, {
   create, genPlays, posOf, keyOfPos, canStep, doStep, undoStep, pips, contact, playId, describePlay, diceFor, openingRoll,
-  canDouble, W, BAR, OFF, DICE, CUBE, boardOf
-} from '../src/rules.js';
+  canDouble, W, BAR, OFF, DICE, CUBE, boardOf, bearOffPlay } from '../src/rules.js';
 
 const sorted = (xs) => xs.slice().sort();
 
@@ -218,7 +217,9 @@ test('ids: the mover\'s own point numbers; the short form joins a checker\'s ste
   const m = new Match(rules, { options: { setup: { turn: 1, dice: [3, 1] } } });
   assert.ok(m.legal().some((x) => x.id === '8/5 6/5'));
   const mv = m.legal().find((x) => x.id === '8/5 6/5');
-  assert.deepEqual(mv.path, [16, 19, 18, 19, DICE].length === 5 ? mv.path : null);
+  assert.equal(mv.path.length, 4);
+  assert.deepEqual([...new Set(mv.path.filter((_, i) => i % 2))], [19]);
+  assert.deepEqual(mv.path.filter((_, i) => i % 2 === 0).sort(), [16, 18]);
   assert.equal(mv.steps[0].fromId + mv.steps[1].fromId, 16 + 18);
 });
 
@@ -284,4 +285,19 @@ test('a resignation concedes what the position counts: single, gammon or backgam
   const s1 = create({ setup: { w: { 6: 15 }, b: { 6: 9 }, turn: 0 } });
   assert.equal(kindNow(s1, 0), 'single');
   assert.equal(pointsOf(s1, { winner: 0, reason: 'single', points: 1 }), 1);
+});
+
+test('automatic bearing off: the most off, then the fewest pips; nothing while there is contact or a checker outside home', () => {
+  // White home with 6-2: off from the 6 and the 2
+  let m = new Match(rules, { options: { setup: { w: { 6: 3, 4: 2, 2: 2 }, b: { 1: 2, 2: 3 }, turn: 0, dice: [6, 2] } } });
+  assert.equal(m.find(bearOffPlay(m.state))?.id, '6/off 2/off');
+  // 5-4 with checkers on the 6 only: none can go off, so the play that leaves the fewest pips (both from the 6)
+  m = new Match(rules, { options: { setup: { w: { 6: 4 }, b: { 1: 2 }, turn: 0, dice: [5, 4] } } });
+  assert.equal(m.find(bearOffPlay(m.state))?.id, '6/2 6/1');
+  // a checker still on the 8: no automatic play
+  m = new Match(rules, { options: { setup: { w: { 8: 1, 6: 4 }, b: { 1: 2 }, turn: 0, dice: [5, 4] } } });
+  assert.equal(bearOffPlay(m.state), null);
+  // contact (a Black checker on White's 3-point, which White's checkers still have to pass): no automatic play
+  m = new Match(rules, { options: { setup: { w: { 6: 4 }, b: { 22: 1 }, turn: 0, dice: [5, 4] } } });
+  assert.equal(bearOffPlay(m.state), null);
 });

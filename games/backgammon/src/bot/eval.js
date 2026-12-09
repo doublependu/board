@@ -100,7 +100,7 @@ const POINT_VALUE = [1.5, 3, 4.5, 6.5, 9, 8, 8, 4.5, 3, 2.5, 2, 1.5, 1.5, 1, 1, 
  * The rolls (of 36) on which `hitter`, rolling now, hits a blot of `victim`, and the worth of the best hit per roll: how far the
  * hit checker had come (it goes back to the start) and how hard the board it must enter is
  */
-function shots(pos, hitter, victim) {
+export function shots(pos, hitter, victim) {
   const ho = hitter * W, vo = victim * W;
   // the victim's blots, in the hitter's own point indices (victim index i is the hitter's 23 − i)
   const blot = new Float32Array(24);

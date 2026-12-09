@@ -2,8 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="description" content="Backgammon in 3D on a floating island. Coming soon." />
+    <meta name="description" content="Backgammon in 3D on a floating island, with a doubling cube and matches to 3, 5 or 7: a bot that adapts to you, a friend on the same screen, or a room online with fair dice. Free, in your browser." />
     <title>Backgammon</title>
+    <style>
+      /* A landscape screen up to 840 px wide: the camera fits the wide board beside the plates in at most 28% of the width, which the
+         bot's plate ("Bot · adaptive") would pass, covering White's 13-point. Its name wraps onto two lines instead */
+      @media (orientation: landscape) and (max-width: 840px) {
+        #hud .player { gap: 7px; padding: 6px 9px; }
+        #hud .player .name { white-space: normal; max-width: 4.6em; line-height: 1.1; font-size: 14px; }
+      }
+      /* Landscape: the shell puts the game's buttons at the bottom right, over White's home points 1–3 here, where a tap on the 1-point
+         (to hit, or bear off) pressed ↶ Undo step. They go under the plates instead, in the column the camera keeps clear */
+      @media (orientation: landscape) and (max-height: 640px), (min-aspect-ratio: 13/10) {
+        #hud #game-actions { left: calc(10px + var(--safe-l)); right: auto; top: calc(206px + var(--safe-t)); bottom: auto; transform: none;
+          flex-direction: column; align-items: stretch; max-width: calc(28vw - 16px); }
+        #hud #game-actions .btn { white-space: normal; }
+      }
+    </style>
   </head>
   <body>
     <!--board:shell-->
