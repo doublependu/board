@@ -34,12 +34,15 @@ const MARKS = [[1, 2], [7, 2], [1, 7], [7, 7], ...[0, 2, 4, 6, 8].flatMap((x) =>
  * 楚河 漢界 in the river, reading the right way for whoever sits at the bottom: the board's texture stays put and is painted once per
  * orientation (turn), so for Black each character turns round, each pair reads from the other end, and the pairs change places
  */
-function river(g, x, y, w, h, turn) {
+// 楚河 漢界 reads for whoever sits at the bottom; at a tabletop, 楚河 for Red and 漢界 for Black, each on its reader's left. A row
+// turned round has its glyphs turned one by one, so it's written backward
+function river(g, x, y, w, h, turn, tabletop = false) {
   const size = h * 0.5;
   const cy = y + h / 2;
-  const pairs = turn ? [['界漢', 0.25], ['河楚', 0.75]] : [['楚河', 0.25], ['漢界', 0.75]];
-  for (const [text, at] of pairs) {
-    drawGlyphRow(g, glyphs, text, x + w * at, cy, size, { fill: 'rgba(60, 34, 14, 0.78)', rotate: turn ? Math.PI : 0, gap: 0.45 });
+  const pairs = tabletop ? [['楚河', 0.25, 0], ['界漢', 0.75, Math.PI]]
+    : turn ? [['界漢', 0.25, Math.PI], ['河楚', 0.75, Math.PI]] : [['楚河', 0.25, 0], ['漢界', 0.75, 0]];
+  for (const [text, at, rotate] of pairs) {
+    drawGlyphRow(g, glyphs, text, x + w * at, cy, size, { fill: 'rgba(60, 34, 14, 0.78)', rotate, gap: 0.45 });
   }
 }
 
@@ -61,7 +64,7 @@ export class XiangqiView {
       labels: { cols: (x) => FILES[x], rows: (y) => String(y) }, labelColor: 'rgba(70, 40, 16, 0.7)',
       xiangqi: { river, marks: MARKS }, textureSize: tier.boardTex ?? 2048, receiveShadow: tier.shadows !== 'blob'
     });
-    this.board.setOrientation(this.orientation);
+    this.board.setOrientation(this.orientation, { tabletop: this.tabletop });
     if (this.showLabels === false) this.board.setLabels(false); // the coordinates setting, kept through a rebuild
     stage.scene.add(this.board.group);
     stage.setBoard({ hx: this.board.hx, hz: this.board.hz, height: 0.5 });
@@ -165,7 +168,7 @@ export class XiangqiView {
     const changed = o !== this.orientation || tabletop !== this.tabletop;
     this.orientation = o;
     this.tabletop = !!tabletop;
-    this.board.setOrientation(o);
+    this.board.setOrientation(o, { tabletop: this.tabletop });
     if (changed) this.restyleAll();
   }
 

@@ -29,7 +29,8 @@ export class LineBoard {
    * @param o.stars          [[x, y]] star points
    * @param o.labels         { cols: string|fn, rows: fn } or null
    * @param o.thickness      the slab's thickness; o.legs adds four legs under it (a goban)
-   * @param o.xiangqi        { river: (ctx, x, y, w, h, turn) => void, marks: [[x, y]] } adds the river gap, palaces and position marks
+   * @param o.xiangqi        { river: (ctx, x, y, w, h, turn, tabletop) => void, marks: [[x, y]] } adds the river gap, palaces and
+   *                         position marks (tabletop: the players sit at both ends, so the river may read for each)
    */
   constructor({ cols = 19, rows = 19, width = 9.4, cell = null, margin = 0.85, wood = '#dcb36a', line = 'rgba(40, 24, 10, 0.88)', edge = '#b68a45',
     stars = null, labels = 'go', labelColor = 'rgba(60, 36, 14, 0.75)', thickness = 0.5, legs = false, xiangqi = null, textureSize = 2048, receiveShadow = true } = {}) {
@@ -41,8 +42,9 @@ export class LineBoard {
     this.hz = ((rows - 1) / 2 + margin) * this.cell;
     this.style = { wood, line, edge, stars: stars ?? (cols === rows ? starPoints(cols) : []), labels, labelColor, xiangqi, textureSize };
     this.group = new Group();
-    this.textures = [null, null];
+    this.textures = [null, null, null, null]; // by orientation, then at a tabletop (2 + orientation)
     this.orientation = 0;
+    this.tabletop = false;
     this.showLabels = true;
     this.top = new Mesh(new PlaneGeometry(this.hx * 2, this.hz * 2), patchWarp(new MeshLambertMaterial({ map: this.texture(0) }), 'board'));
     this.top.rotation.x = -Math.PI / 2;
@@ -67,12 +69,13 @@ export class LineBoard {
 
   get extent() { return { hx: this.hx, hz: this.hz }; }
 
-  texture(orientation) {
-    if (!this.textures[orientation]) this.textures[orientation] = this.paint(orientation, this.showLabels);
-    return this.textures[orientation];
+  texture(orientation, tabletop = this.tabletop) {
+    const k = (tabletop ? 2 : 0) + orientation;
+    if (!this.textures[k]) this.textures[k] = this.paint(orientation, this.showLabels, tabletop);
+    return this.textures[k];
   }
 
-  paint(turn, labels) {
+  paint(turn, labels, tabletop = false) {
     const { cols, rows, style: S } = this;
     const W = S.textureSize;
     const H = Math.round(W * (this.hz / this.hx));
@@ -123,7 +126,7 @@ export class LineBoard {
           g.beginPath(); g.moveTo(cx + sx * l, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + sy * l); g.stroke();
         }
       }
-      xq.river?.(g, X(0), Y(5), X(cols - 1) - X(0), Y(4) - Y(5), turn);
+      xq.river?.(g, X(0), Y(5), X(cols - 1) - X(0), Y(4) - Y(5), turn, tabletop);
     }
     g.fillStyle = S.line;
     for (const [x, y] of S.stars) {
@@ -148,9 +151,11 @@ export class LineBoard {
     return tex;
   }
 
-  setOrientation(side) {
-    if (side === this.orientation) return;
+  /** Repaints for the side at the bottom; `tabletop` (optional) for players at both ends, passed on to the river painter */
+  setOrientation(side, { tabletop = false } = {}) {
+    if (side === this.orientation && !!tabletop === !!this.tabletop) return;
     this.orientation = side;
+    this.tabletop = !!tabletop;
     this.top.material.map = this.texture(side);
     this.top.material.needsUpdate = true;
   }
@@ -159,7 +164,7 @@ export class LineBoard {
     if (on === this.showLabels) return;
     this.showLabels = on;
     for (const t of this.textures) t?.dispose();
-    this.textures = [null, null];
+    this.textures = [null, null, null, null]; // by orientation, then at a tabletop (2 + orientation)
     this.top.material.map = this.texture(this.orientation);
     this.top.material.needsUpdate = true;
   }
