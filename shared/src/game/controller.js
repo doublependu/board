@@ -149,6 +149,8 @@ export class Controller {
     this.match = match;
     this.mode = snap.mode === 'local' ? 'local' : 'bot';
     this.humanSide = snap.side === 1 ? 1 : 0;
+    // the save's own kind of game (def.menuItems, def.resultExtra), so Play again and Switch sides start another of it
+    this.variant = snap.variant && typeof snap.variant === 'object' ? snap.variant : null;
     this.seats = this.mode === 'local' ? ['you', 'you'] : this.humanSide === 0 ? ['you', 'bot'] : ['bot', 'you'];
     this.director = snap.director ? Director.fromJSON(snap.director, gameBaseElo(this.player), this.def.skill) : Director.forPlayer(this.player, this.def.skill);
     this.rated = match.over;
@@ -506,7 +508,7 @@ export class Controller {
   // ------------------------------------------------------------------ checkpoints, undo and the rewind
 
   snap(label) {
-    return this.saves.snapshot(this.match, { label, mode: this.mode, side: this.humanSide, director: this.director.toJSON() });
+    return this.saves.snapshot(this.match, { label, mode: this.mode, side: this.humanSide, director: this.director.toJSON(), variant: this.variant });
   }
 
   openSave() {
@@ -572,7 +574,10 @@ export class Controller {
     this.stage.animator.finishAll();
     this.phase = 'rewinding';
     this.ui.setButtons({ save: false, undo: false, hint: false });
-    const path = rewindPath(this.match.ids, target.ids);
+    // a save from another game (other options: a board size, a variant; or another seed: the dice) can't be replayed on this match:
+    // the rewind goes all the way back, then starts the save's own game and plays its moves
+    const same = target.seed === this.match.seed && JSON.stringify(target.options) === JSON.stringify(this.match.options);
+    const path = same ? rewindPath(this.match.ids, target.ids) : { common: 0, back: this.match.ids.length, forward: target.ids.slice() };
     const stage = this.stage;
     const steps = path.back + path.forward.length + (this.finale ? 1 : 0);
     const budget = quick ? 1.6 : 6.5;
@@ -604,6 +609,13 @@ export class Controller {
       this.plates();
     }
     if (token !== this.token) return;
+    if (!same) {
+      this.match = new Match(this.def.rules, { options: target.options, seed: target.seed });
+      this.view.reset(this.match.state);
+      this.view.sideToMove = this.match.turn;
+      this.stage.refreshInsets();
+      this.plates();
+    }
     for (const id of path.forward) {
       if (token !== this.token) return;
       const rec = this.match.play(id);
@@ -617,6 +629,7 @@ export class Controller {
     if (snap) {
       this.mode = snap.mode === 'local' ? 'local' : 'bot';
       this.humanSide = snap.side === 1 ? 1 : 0;
+      this.variant = snap.variant && typeof snap.variant === 'object' ? snap.variant : null;
       this.seats = this.mode === 'local' ? ['you', 'you'] : this.humanSide === 0 ? ['you', 'bot'] : ['bot', 'you'];
       this.director = snap.director ? Director.fromJSON(snap.director, gameBaseElo(this.player), this.def.skill) : this.director;
       this.rated = false;
