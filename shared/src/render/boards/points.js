@@ -53,6 +53,9 @@ export class PointsBoard {
     this.group.add(this.hl.group);
   }
 
+  /** A point column's width: the board's cell, for what sizes things by it (viewports, Pip's clearance round a point) */
+  get cell() { return this.col; }
+
   get barX() { return this.x0 + this.fieldW + this.barW / 2; }
   get trayX() { return this.hx - this.rimW - this.trayW / 2; }
   get extent() { return { hx: this.hx, hz: this.hz }; }

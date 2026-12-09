@@ -15,9 +15,8 @@
 import rules, { posOf, genPlays, playId, pips, contact, W, describePlay } from '../src/rules.js';
 import { createBrain } from '../src/bot/brain.js';
 
-// For the viewport checks: a point column's width (world units: the board is 9.6 wide, 14.2 columns: 12 points, the bar, the tray),
-// and the corner points 1, 12, 13 and 24 (ids 0, 11, 12, 23)
-export const CELL = 9.6 / 14.2;
+// For the viewport checks: the corner points 1, 12, 13 and 24 (ids 0, 11, 12, 23). The cell is the board's own (a point column,
+// PointsBoard.cell)
 export const CORNERS = [0, 11, 12, 23];
 // a point is 19–26 CSS px wide on a phone (under the 28 px touch minimum: no 15-column board is wider on a 390 px screen), so a tap
 // that misses snaps to the nearest legal point within 1.25 columns (src/view.js nearest, src/input.js tap)

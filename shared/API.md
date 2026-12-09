@@ -315,7 +315,7 @@ See `net/table.js` for the rest (seats, the line, winner stays, offers, resends,
 `lessons()`, `tti()`, `renderInfo()`, `frameStats()`, `setTier(name)`, `overlay()`, `events()`, `draws()`, `awaitsConfirm()`. The
 play harness (`shared/tools/play/`) drives games through these and real pointer events. `lesson()` is `{ id, step, glow, moves, done }`:
 `moves` the ids an `L.ask` waits for (null for any move, or when it isn't waiting), which the lessons walker tries first. `board()` is
-`{ cell, corners, points }` for a grid board (`points`: how many). `draws()` is false for a game with no draw offers (the room check
+`{ cell, corners, points }` for a grid board (`points`: how many); a points board gives only its `cell` (a point column). `draws()` is false for a game with no draw offers (the room check
 resigns instead).
 
 What the harness reads from a move in `legal()`: `path` (the points to tap), `drags` (a move that moves several pieces: each
