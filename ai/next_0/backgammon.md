@@ -184,6 +184,10 @@ everything below.
 
 ## Shared requests
 
+Done on `main` after the merge: the viewports check (3, its last part: every board point against the interface; Go, Checkers and
+Connect 5 pass it as they are, so the shell keeps its layout) and the review of the new hooks (1, in `shared/API.md`). The rest are
+open.
+
 1. **The new hooks are new shared interface** (all optional, default behaviour unchanged): `def.options(settings, ctx)`, `def.opOnly`,
    `def.roomTick`, `def.skill.directorCp`, the input's `takesWhileBusy` (a press during the game's own animation is a drag, not an
    orbit) and `awaitsConfirm` (`__game.awaitsConfirm`, which `lib.playMove` answers by pressing the game's Confirm button), a move's
