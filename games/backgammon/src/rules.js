@@ -3,7 +3,8 @@
 // The board as the shared PointsBoard numbers it (render/boards/points.js): ids 0–23 are the points as White (side 0) counts them,
 // id = point − 1, so id 0 is White's 1-point and id 23 its 24-point. Black (side 1) counts the other way: its point n is id 24 − n.
 // BAR[side] = 24 + side, OFF[side] = 26 + side. White moves from id 23 down to 0 and bears off below it; Black moves up.
-// Three more ids name things to tap: DICE (roll, or confirm a play), CUBE (double, or take) and DROP (the Drop button).
+// Two more ids name things to tap: DICE (the cup to roll; the dice to confirm a play) and CUBE (the doubling cube). Double, take and
+// drop have no point: they are buttons (def.actions, whose id is the move's).
 //
 // The rules (Decision 4 in ai/plan_0.md): standard backgammon. The opening roll (one die each, again on a tie) decides who starts,
 // with those two dice. A play must use both dice if it can, all four of a double if it can, and the higher die if only one can be
@@ -26,7 +27,6 @@ export const BAR = [24, 25];
 export const OFF = [26, 27];
 export const DICE = 28;
 export const CUBE = 29;
-export const DROP = 30;
 export const CHECKERS = 15;
 
 // ---------------------------------------------------------------- the compact position (the move generator, and the bot)
@@ -394,10 +394,10 @@ export function legal(state) {
   if (state.result || state.phase === 'over') return [];
   if (state.phase === 'roll') {
     const out = state.opt.chain ? chainRolls() : [{ id: 'roll', kind: 'roll', path: [DICE] }];
-    if (canDouble(state)) out.push({ id: 'double', kind: 'double', path: [CUBE] });
+    if (canDouble(state)) out.push({ id: 'double', kind: 'double' });
     return out;
   }
-  if (state.phase === 'doubled') return [{ id: 'take', kind: 'take', path: [CUBE] }, { id: 'drop', kind: 'drop', path: [DROP] }];
+  if (state.phase === 'doubled') return [{ id: 'take', kind: 'take' }, { id: 'drop', kind: 'drop' }];
   return playMoves(state);
 }
 
@@ -483,6 +483,94 @@ export function countAt(state, id) {
   if (id === BAR[0] || id === BAR[1]) return id === BAR[0] ? [state.bar[0], 0] : [0, state.bar[1]];
   if (id === OFF[0] || id === OFF[1]) return id === OFF[0] ? [state.off[0], 0] : [0, state.off[1]];
   return [0, 0];
+}
+
+/**
+ * What a game ended now would count for `winner` (a resignation concedes it): 'backgammon' if the loser has borne off none and still
+ * has a checker on the bar or in the winner's home board, 'gammon' if it has borne off none, else 'single'
+ */
+export function kindNow(state, winner) {
+  const l = winner ^ 1;
+  if (state.off[l] > 0) return 'single';
+  if (state.bar[l] > 0) return 'backgammon';
+  for (let i = 0; i < 6; i++) {
+    const v = state.p[boardId(winner, i)];
+    if ((l === 0 && v > 0) || (l === 1 && v < 0)) return 'backgammon';
+  }
+  return 'gammon';
+}
+
+/** The points a finished game is worth to its winner: the rules' own, or for a resignation what the position counts (kindNow) */
+export function pointsOf(state, result) {
+  if (!result || result.winner === null || result.winner === undefined) return 0;
+  if (Number.isInteger(result.points)) return result.points;
+  const kind = { single: 1, gammon: 2, backgammon: 3 }[kindNow(state, result.winner)];
+  return kind * state.cube;
+}
+
+/**
+ * The single-die steps a half-made play can go on with: the steps already made (each { from, die }, the mover's own point indices)
+ * are a start of some legal play, and each step returned keeps it one. [{ from, to, hit, die }], `to` < 0 for off.
+ * `done` is true when the steps already make a whole legal play (its `play` is the legal move).
+ */
+export function nextSteps(state, made) {
+  const s = state.turn;
+  if (state.phase !== 'move' || !state.dice) return { steps: [], done: false, play: null };
+  const plays = genPlays(posOf(state), s, state.dice[0], state.dice[1]);
+  if (!plays.length) return { steps: [], done: false, play: null };
+  const need = plays[0].used;
+  const goal = new Set(plays.map((p) => p.key));
+  const pos = posOf(state);
+  const left = state.dice[0] === state.dice[1] ? [state.dice[0], state.dice[0], state.dice[0], state.dice[0]] : state.dice.slice();
+  for (const st of made) {
+    const k = left.indexOf(st.die);
+    if (k < 0 || !canStep(pos, s, st.from, st.die)) return { steps: [], done: false, play: null };
+    left.splice(k, 1);
+    doStep(pos, s, st.from, st.die);
+  }
+  if (made.length === need) {
+    const key = keyOfPos(pos);
+    const play = goal.has(key) ? plays.find((p) => p.key === key) : null;
+    return { steps: [], done: !!play, play };
+  }
+  // can the steps go on from `p` with dice `rest` to reach one of the legal plays' positions, using `n` more steps?
+  const memo = new Map();
+  const reach = (p, rest, n) => {
+    if (n === 0) return goal.has(keyOfPos(p));
+    const mk = keyOfPos(p) + rest.join('');
+    if (memo.has(mk)) return memo.get(mk);
+    let ok = false;
+    const tried = new Set();
+    for (let k = 0; k < rest.length && !ok; k++) {
+      const d = rest[k];
+      if (tried.has(d)) continue;
+      tried.add(d);
+      const others = rest.filter((_, j) => j !== k);
+      for (let i = 24; i >= 0 && !ok; i--) {
+        if (!canStep(p, s, i, d)) continue;
+        const hit = doStep(p, s, i, d);
+        ok = reach(p, others, n - 1);
+        undoStep(p, s, i, d, hit);
+      }
+    }
+    memo.set(mk, ok);
+    return ok;
+  };
+  const out = [];
+  const tried = new Set();
+  for (let k = 0; k < left.length; k++) {
+    const d = left[k];
+    if (tried.has(d)) continue;
+    tried.add(d);
+    const others = left.filter((_, j) => j !== k);
+    for (let i = 24; i >= 0; i--) {
+      if (!canStep(pos, s, i, d)) continue;
+      const hit = doStep(pos, s, i, d);
+      if (reach(pos, others, need - made.length - 1)) out.push({ from: i, to: i - d < 0 ? -1 : i - d, hit, die: d });
+      undoStep(pos, s, i, d, hit);
+    }
+  }
+  return { steps: out, done: false, play: null };
 }
 
 /** Pip counts of both sides, for the plates */

@@ -252,3 +252,36 @@ test('the points to tap: dice, cube and the bars and trays are where the board s
   undoStep(t, 0, 23, 6, hit);
   assert.deepEqual([...t], [...pos]);
 });
+
+test('a half-made play: the steps that keep it legal, and its end found among the legal plays', async () => {
+  const { nextSteps } = await import('../src/rules.js');
+  // the opening 3-1 (White): 8/5 then 6/5 makes the 5-point
+  const s = create({ setup: { turn: 0, dice: [3, 1] } });
+  const first = nextSteps(s, []);
+  assert.ok(first.steps.some((x) => x.from === 7 && x.die === 3), 'the 8 with the 3');
+  assert.ok(first.steps.every((x) => x.from !== 0), 'nothing from the 1-point, where White has no checker');
+  const after = nextSteps(s, [{ from: 7, die: 3 }]);
+  assert.ok(after.steps.some((x) => x.from === 5 && x.die === 1 && x.to === 4));
+  assert.ok(after.steps.every((x) => x.die === 1), 'only the 1 is left');
+  const done = nextSteps(s, [{ from: 7, die: 3 }, { from: 5, die: 1 }]);
+  assert.ok(done.done);
+  assert.equal(playId(done.play.steps), '8/5 6/5');
+  // the higher die when only one can be played: the 5 alone is offered, not the 3
+  const one = create({ setup: { w: { 24: 1, 1: 14 }, b: { 9: 2, 12: 13 }, turn: 0, dice: [5, 3] } });
+  assert.deepEqual(nextSteps(one, []).steps.map((x) => [x.from, x.die]), [[23, 5]]);
+  // a step that would leave the other die unplayable isn't offered when both can be played: 24/22/16 only, not 24/18 (blocked)
+  const both = create({ setup: { w: { 24: 1, 1: 14 }, b: { 7: 2, 12: 13 }, turn: 0, dice: [6, 2] } });
+  assert.deepEqual(nextSteps(both, []).steps.map((x) => [x.from, x.die]), [[23, 2]]);
+});
+
+test('a resignation concedes what the position counts: single, gammon or backgammon, times the cube', async () => {
+  const { kindNow, pointsOf } = await import('../src/rules.js');
+  const start = create({}, 1);
+  assert.equal(kindNow(start, 0), 'backgammon', 'Black still has checkers in White\'s home board');
+  const g = create({ setup: { w: { 6: 15 }, b: { 6: 10, 13: 5 }, turn: 0, cube: 2, owner: 1 } });
+  assert.equal(kindNow(g, 0), 'gammon');
+  assert.equal(pointsOf(g, { winner: 0, reason: 'resign' }), 4);
+  const s1 = create({ setup: { w: { 6: 15 }, b: { 6: 9 }, turn: 0 } });
+  assert.equal(kindNow(s1, 0), 'single');
+  assert.equal(pointsOf(s1, { winner: 0, reason: 'single', points: 1 }), 1);
+});
