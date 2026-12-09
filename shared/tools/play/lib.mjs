@@ -343,7 +343,21 @@ export async function playMove(game, id, { human = humanOf(game), drag = false, 
   // second would make it again once the first is in, as Go's toggle of a group in the count, which keeps the turn)
   const confirm = !pointless && !move.instant && (move.path?.length ?? 1) === 1 && (await game.page.evaluate((t) => window.__game.confirmsPlace?.(t) ?? false, game.touch ? 'touch' : 'mouse'));
   let how = pointless ? await button() : await human.play(move, { drag, others, legal, confirm });
-  const took = () => until(game, (s) => s.ply > before.ply || s.over || s.overlay === 'choose', { timeout, every: 60 }).then(() => true, () => false);
+  // a game whose move, made on the board, waits for its Confirm button (Backgammon: __game.awaitsConfirm): pressed when it shows
+  const confirmBtn = () => game.page.locator('#game-actions [data-action="confirm"]').first();
+  const took = async () => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < timeout) {
+      const s = await state(game);
+      if (s.ply > before.ply || s.over || s.overlay === 'choose') return true;
+      if (await game.page.evaluate(() => window.__game.awaitsConfirm?.() ?? false).catch(() => false)) {
+        await press(game, confirmBtn(), human).catch(() => {});
+        if (!how.includes('confirm')) how += ' + confirm';
+      }
+      await game.page.waitForTimeout(60);
+    }
+    return false;
+  };
   if (!(await took())) {
     // a miss (a piece's body in the way, a toast, the camera moving): tap the path again, plainly
     await game.page.waitForTimeout(300);

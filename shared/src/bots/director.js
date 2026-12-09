@@ -38,6 +38,8 @@ export class Director {
     // the game's evaluation units per chess centipawn, for the thresholds below (def.skill.evalScale: Connect 5's open three is ~300,
     // a routine threat, not the clear advantage 300 cp is in chess)
     this.scale = skill?.evalScale ?? 1;
+    // or the game's own curve from its scores to centipawns (def.skill.directorCp: Backgammon's equity), in place of the scale
+    this.toCp = typeof skill?.directorCp === 'function' ? skill.directorCp : (e) => e / this.scale;
     this.past = { sum: past?.sum ?? 0, n: past?.n ?? 0 };
     this.start = baseElo; // the game's starting estimate, which the in-game recalibration moves away from
     this.base = baseElo;
@@ -51,7 +53,7 @@ export class Director {
 
   /** Called before each AI move with the latest evaluation from the AI's perspective (cp). */
   moveElo(evalForAI) {
-    evalForAI /= this.scale;
+    evalForAI = this.toCp(evalForAI);
     let target = this.base;
     if (evalForAI > 250) {
       // AI is clearly ahead: open a comeback window, gradually. Once the game is truly decided
@@ -112,7 +114,7 @@ export class Director {
    * and above: games between beginners swing wildly, so a weak AI plays on.
    */
   shouldResign(evalForAI) {
-    evalForAI /= this.scale;
+    evalForAI = this.toCp(evalForAI);
     this.losingStreak = evalForAI <= -1000 ? this.losingStreak + 1 : 0;
     return this.base >= 1200 && this.losingStreak >= 4;
   }

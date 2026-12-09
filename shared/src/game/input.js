@@ -219,7 +219,8 @@ export function attachInput(canvas, stage, ctrl, ui) {
     const point = view.pick(e.clientX, e.clientY);
     gesture = {
       kind: 'pending', id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), point, type: e.pointerType,
-      floor: view.floor ? view.floor(e.clientX, e.clientY) : point, movable: input.movable?.(point) && ctrl.canInteract
+      // a game's input may take a press while its own animation runs (Backgammon's next step while the last one hops: takesWhileBusy)
+      floor: view.floor ? view.floor(e.clientX, e.clientY) : point, movable: input.movable?.(point) && (ctrl.canInteract || !!input.takesWhileBusy?.())
     };
     if (e.button === 2 || e.button === 1) gesture.kind = 'orbit';
     else if (wantLoupe(e)) {

@@ -203,6 +203,11 @@ export class Human {
       return 'tap + confirm';
     }
     if (path.length === 1) { await this.tapPoint(path[0]); return 'tap'; }
+    if (drag && move.drags?.length) {
+      // a move that moves several pieces (Backgammon's play: a checker per step) names its drags: each in turn
+      for (const [i, [a, b]] of move.drags.entries()) { if (i) await this.wait(120 + this.rng() * 160); await this.drag(a, b); }
+      return 'drags';
+    }
     if (drag) {
       const last = path[path.length - 1];
       const sameEnds = legal.filter((m) => m.path?.[0] === path[0] && m.path[m.path.length - 1] === last);
