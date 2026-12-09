@@ -378,7 +378,8 @@ export class Controller {
     this.view.highlight({
       last: this.match.last, selected: sel.selected ?? null, targets: this.settings.showMoves ? sel.targets ?? null : null,
       must: sel.must ?? null, cursor: sel.cursor ?? null, ghost: sel.ghost ?? null, hint: this.hintMove,
-      glow: this.lesson?.glow ?? null, arrows: this.lesson?.arrows ?? null, busy: this.stage.animator.busy, match: this.match
+      glow: this.lesson?.glow ?? null, arrows: this.lesson?.arrows ?? null, busy: this.stage.animator.busy, match: this.match,
+      settings: this.settings // a view may follow a game setting (Xiangqi's piece labels); every settings change ends here
     });
   }
 

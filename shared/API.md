@@ -84,6 +84,7 @@ export const def = {
   explain(match, rec, reply) → string,    // Why?: what just happened (Pip, the result card's turning point)
   explainHint(match, move) → string,      // a hint's reason
   whyNot(match, point, moves) → string,   // why that tap isn't a move ("You must jump: 11 can take")
+  whyNotMove(match, from, to) → string,   // 'path' games: why the piece picked up on `from` can't go to `to` (Xiangqi's refusals)
   lessonPoint: (name) → point,            // a lesson names points the game's way (square numbers, 'D4', 'e3')
   lessons: () => import('./lessons/index.js'),
   roomVersion: 1,                         // bump when the room ops change
@@ -122,7 +123,8 @@ class View {
   rebuild(tier)                           // a graphics level change: rebuild, same pieces
   update(dt, time)                        // each frame: idle motion, highlights
   get animating()                         // true while something moves outside the animator (keeps frames coming)
-  highlight({ last, selected, targets: { quiet, captures }, must, cursor, ghost, hint, glow, arrows, busy, match })
+  highlight({ last, selected, targets: { quiet, captures }, must, cursor, ghost, hint, glow, arrows, busy, match, settings })
+                                          // settings: the player's (a game setting a view follows: settings.rules)
   pick(x, y) → point | null               // the point under the pointer (pieces first)
   floor?(x, y) → point | null             // the board point under the pointer, ignoring pieces (drags, place games)
   ghost?(point | null, side)              // the place-mode ghost stone
